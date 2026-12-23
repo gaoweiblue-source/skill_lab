@@ -1,4 +1,3 @@
-import type { BeastKind } from "../data/dangers";
 import type { SiteKind } from "../data/sites";
 import { art, mirror, recolor, type Art } from "./raster";
 
@@ -258,7 +257,6 @@ export const BAT_SPOTS = [
   [1, 9, 1],
 ] as const;
 
-export const BEAST_FRAMES: Record<BeastKind, readonly Art[]> = { crawler: CRAWLER_ART.walk, bats: BAT_ART };
 
 // ---------- 火、水、出入口 ----------
 

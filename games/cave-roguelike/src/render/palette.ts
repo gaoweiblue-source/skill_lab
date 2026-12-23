@@ -122,6 +122,7 @@ export const LIGHT = {
   lamp: [MEMORY, DARKEST, DARKER, SAME],
   fire: [MEMORY, DARKEST, DARKER, SAME, WARM, GLOW],
   night: [MEMORY, NIGHT_FAR, NIGHT_NEAR],
+  /** 单独一档，给摸黑时的角色和危险地形。 */
   keen: NIGHT_KEEN,
 } as const;
 

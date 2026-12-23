@@ -1,6 +1,6 @@
 import type { Stat } from "../core/types";
 import type { ItemId } from "../data/items";
-import { art, recolor, type Art } from "./raster";
+import { art, type Art } from "./raster";
 
 const WATER = art(`
 .....kkk....
@@ -231,7 +231,7 @@ kkkWWgk..k.k
 ............`);
 
 export const SOUND_ART = {
-  on: recolor(SPEAKER, {}).map((row) => row.slice(0, 7) + row.slice(7).replace(/k/g, "y")),
+  on: SPEAKER.map((row) => row.slice(0, 7) + row.slice(7).replace(/k/g, "y")),
   off: art(`
 ............
 .....kk.....
