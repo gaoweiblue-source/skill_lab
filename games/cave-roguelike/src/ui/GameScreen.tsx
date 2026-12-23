@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { STATS } from "../core/types";
+import { BALANCE } from "../data/balance";
 import { Renderer, STEP_MS } from "../render/renderer";
 import { Hud } from "./Hud";
 import { Panels } from "./Panels";
@@ -52,7 +54,6 @@ function useKeyboard() {
       else if (e.code === "Digit2") act({ type: "use", item: "water" });
       else if (e.code === "Digit3") act({ type: "use", item: "herb" });
       else if (e.code === "KeyL") act({ type: "toggleLamp" });
-      else if (e.code === "Period") act({ type: "wait" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -87,7 +88,7 @@ export function GameScreen() {
 
   if (!run) return null;
   return (
-    <main className={`game${run.stats.spirit < 25 || run.stats.strength < 25 ? " faint" : ""}`}>
+    <main className={`game${STATS.some((k) => run.stats[k] < BALANCE.warnBelow) ? " faint" : ""}`}>
       <canvas
         ref={canvas}
         className="world"
@@ -97,6 +98,7 @@ export function GameScreen() {
           if (target != null) walkTo(target);
         }}
       />
+      {run.camps > 0 && <div key={run.camps} className="sleep" />}
       <Hud run={run} />
       <Panels run={run} />
     </main>

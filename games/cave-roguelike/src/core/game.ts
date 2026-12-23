@@ -3,7 +3,7 @@ import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
 import { generateFloor } from "../gen/floor";
 import { bagWeight, canPack, fits, withItem } from "./bag";
-import { at, distance, hasSight, inMap, xOf, yOf } from "./grid";
+import { at, DIRS, distance, hasSight, inMap, xOf, yOf } from "./grid";
 import { Rng } from "./rng";
 import { idleCost, stepCost, type StepContext } from "./survival";
 import { STATS, type Action, type Floor, type GameEvent, type GameState, type Pile, type Reject, type Stat, type Stats, type StepResult } from "./types";
@@ -283,13 +283,21 @@ export function campDelta(s: GameState, { tent, fire }: CampChoice): Stats {
 export const canPitch = (s: GameState): boolean => s.bag.tent > 0 && s.tentUses > 0;
 export const canBurn = (s: GameState): boolean => s.bag.wood > 0 && s.bag.tinder > 0 && s.tinderUses > 0;
 
+/** 篝火生在旁边的空地上；四周都没空地才生在脚下。 */
+function fireSpot(s: GameState): number {
+  const { tiles, fires, piles } = floorOf(s);
+  const taken = [...fires, ...piles.map((p) => p.pos)];
+  const spots = DIRS.map(([dx, dy]) => at(xOf(s.pos) + dx, yOf(s.pos) + dy));
+  return spots.find((p) => tiles[p] === "." && !taken.includes(p)) ?? s.pos;
+}
+
 function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState | Reject {
   if (!canCamp(s)) return "badSpot";
   if (choice.tent && !canPitch(s)) return "noTent";
   if (choice.fire && !canBurn(s)) return "noFire";
   const delta = campDelta(s, choice);
   let next: GameState = { ...s, sinceRest: 0, camps: s.camps + 1 };
-  events.push({ type: "camped", ...choice });
+  events.push({ type: "camped", tent: choice.tent, fire: choice.fire });
   if (choice.tent) {
     next = { ...next, tentUses: next.tentUses - 1 };
     if (next.tentUses === 0) {
@@ -303,7 +311,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
       next = { ...next, bag: withItem(next.bag, "tinder", -1) };
       events.push({ type: "wornOut", item: "tinder" });
     }
-    next = withFloor(next, { fires: [...floorOf(next).fires, next.pos] });
+    next = withFloor(next, { fires: [...floorOf(next).fires, fireSpot(next)] });
   }
   return look(applyStats(next, delta, events), events);
 }

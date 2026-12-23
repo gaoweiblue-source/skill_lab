@@ -1,5 +1,5 @@
 import type { GameEvent, Reject, Stat } from "../core/types";
-import { ITEMS } from "../data/items";
+import { ITEMS, type ItemId } from "../data/items";
 
 export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", strength: "力量", spirit: "精神" };
 
@@ -35,6 +35,8 @@ export interface Message {
   tone: Tone;
 }
 
+const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", water: "喝掉一袋水", herb: "嚼了一株草药" };
+
 const say = (text: string, tone: Tone = "plain"): Message => ({ text, tone });
 
 export function describe(event: GameEvent): Message | null {
@@ -51,7 +53,7 @@ export function describe(event: GameEvent): Message | null {
     case "picked":
       return say(event.item === "relic" ? "拿到遗物了！现在活着走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
     case "used":
-      return say(`用掉一份${ITEMS[event.item].name}，${STAT_NAMES[event.stat]} +${event.gain}。`);
+      return say(`${USED_TEXT[event.item] ?? "用掉一件东西"}，${STAT_NAMES[event.stat]} +${event.gain}。`);
     case "dropped":
       return say(`丢下一件${ITEMS[event.item].name}。`);
     case "filled":

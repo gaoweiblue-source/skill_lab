@@ -157,9 +157,11 @@ describe("扎营", () => {
 
   it("篝火照亮并温暖 3 格内，离开本层就熄灭", () => {
     const upper = room({ down: at(6, 5) }, { [at(6, 5)]: ">" });
-    const camped = step({ ...s, floors: [upper] }, { type: "camp", tent: false, fire: true }).state;
+    const { state: camped, events } = step({ ...s, floors: [upper] }, { type: "camp", tent: false, fire: true });
+    expect(events).toContainEqual({ type: "camped", tent: false, fire: true });
+    expect(camped.floors[0].fires).toEqual([at(5, 4)]);
     expect(feltTemp(camped)).toBe(29);
-    expect(feltTemp(camped, at(9, 5))).toBe(14);
+    expect(feltTemp(camped, at(8, 5))).toBe(14);
     expect(isLit(camped)).toBe(true);
     const below = step(step(camped, right).state, { type: "interact" }).state;
     expect(below.layer).toBe(2);

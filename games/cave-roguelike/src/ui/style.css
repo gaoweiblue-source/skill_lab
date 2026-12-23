@@ -339,6 +339,24 @@ em {
   pointer-events: none;
   box-shadow: inset 0 0 0 calc(3 * var(--u)) #a83a2ab0;
 }
+/* 扎营时闭眼再睁眼。 */
+.sleep {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  animation: sleep 0.9s steps(6);
+}
+@keyframes sleep {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .hud > * {
   position: absolute;
 }
@@ -390,7 +408,9 @@ em {
 }
 @media (prefers-reduced-motion: reduce) {
   .stat.low > b,
-  .stat.low > span {
+  .stat.low > span,
+  .sleep,
+  .end-shade {
     animation: none;
   }
 }
