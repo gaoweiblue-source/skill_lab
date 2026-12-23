@@ -59,6 +59,8 @@ export class Screen {
     canvas.style.width = `${canvas.width * this.scale}px`;
     canvas.style.height = `${canvas.height * this.scale}px`;
     canvas.dataset.zoom = String(zoom);
+    // 界面据此避开画面中央的灯光范围。
+    document.documentElement.style.setProperty("--px", `${this.scale}px`);
     this.frame = new Frame(canvas.width, canvas.height);
     this.image = this.ctx.createImageData(canvas.width, canvas.height);
     this.pixels = new Uint32Array(this.image.data.buffer);

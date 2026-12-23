@@ -108,6 +108,18 @@ for (const { zoom, width, height, ratio } of [
   });
 }
 
+test("日志再长也不盖住灯光照到的范围", async ({ page }) => {
+  for (const [width, height] of [[620, 340], [1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await begin(page, 7);
+    await page.locator(".log p").first().evaluate((el) => (el.textContent = "前面有热气喷口：冒泡后下一步喷发，看准间隙再过。".repeat(3)));
+    const zoom = Number(await page.locator("canvas.world").getAttribute("data-zoom"));
+    const box = (await page.locator(".log").boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width / 2 - 72 * zoom);
+    await page.evaluate(() => localStorage.removeItem("cave-roguelike/run"));
+  }
+});
+
 test("减少动态效果：画面静止、操作照常，运行中切换也立即生效", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await begin(page);

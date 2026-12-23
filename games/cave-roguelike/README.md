@@ -20,11 +20,13 @@ npm run dev        # http://localhost:5199
 |---|---|
 | `npm run build` | 类型检查并构建到 `dist/`，可放到任意静态托管 |
 | `npm test` | 单元、地图生成、存档和平衡测试 |
-| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页 |
+| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，并检查 32 色、各级缩放和实际声音输出 |
 | `npm run balance` | 让机器人每组跑 1000 局，打印生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
 | `npm run lint` | 代码检查 |
 
 网址后加 `?seed=123` 可固定地图。
+
+按 M 静音；音效和环境声的音量在标题或菜单的"声音"里调，会记住。浏览器要等第一次点击或按键后才允许出声。系统开启"减少动态效果"时，画面只画静止帧。
 
 ## 结构
 
@@ -33,9 +35,12 @@ npm run dev        # http://localhost:5199
 | `src/core/` | 规则。唯一入口是 `step(state, action)`，纯函数，不碰浏览器和系统随机数（ESLint 强制） |
 | `src/gen/` | 洞窟和温度生成 |
 | `src/data/` | 物品、洞窟、危险与野兽、事件、平衡常数 |
-| `src/render/` | Canvas 渲染、像素素材 |
+| `src/render/` | 像素素材和渲染。画面先画成 32 色的颜色编号，光照只是换色表，最后才放大到画布 |
+| `src/audio/` | 合成音效、环境声，以及哪个事件响什么声音 |
 | `src/ui/` | React 界面、输入、状态 |
-| `src/save/` | localStorage 存档、旧版本迁移、标签页占用 |
+| `src/save/` | localStorage 存档、旧版本迁移、标签页占用、声音设置 |
 | `tools/` | 平衡机器人和批量模拟 |
+
+改画面时注意：颜色必须取自 `src/render/palette.ts`，危险地形的预兆要通过 `tests/art.test.ts` 的亮度对比检查，不能只靠颜色。素材来源见 `CREDITS.md`。
 
 调平衡时改 `src/data/balance.ts`，再运行 `npm run balance`。
