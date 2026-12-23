@@ -91,7 +91,8 @@ export function look(s: GameState, events: GameEvent[]): GameState {
 
   const inView = floor.beasts.filter((b) => !b.spotted && beastVisible(s, b));
   if (inView.length) {
-    for (const b of inView) events.push({ type: "spotted", kind: b.kind });
+    // 转过弯就把它惊醒时，只报惊醒。
+    for (const b of inView) if (b.mood !== "alert") events.push({ type: "spotted", kind: b.kind });
     next = withFloor(next, { beasts: floor.beasts.map((b) => (inView.includes(b) ? { ...b, spotted: true } : b)) });
   }
   return next;

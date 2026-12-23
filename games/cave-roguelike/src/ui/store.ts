@@ -41,7 +41,7 @@ interface Ui {
   stopWalk: () => void;
 }
 
-const LOG_SIZE = 3;
+const LOG_SIZE = 4;
 const storage = window.localStorage;
 const TAB = crypto.randomUUID();
 /** 自动行走时不值得停下来的事。 */

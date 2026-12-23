@@ -448,6 +448,7 @@ em {
   .stat.low > b,
   .stat.low > span,
   .sleep,
+  .hit,
   .end-shade {
     animation: none;
   }
@@ -471,7 +472,8 @@ em {
 }
 .log {
   left: calc(6 * var(--u));
-  bottom: calc(36 * var(--u));
+  /* 高过底部居中的提示和按钮，长句子才不会被挡住。 */
+  bottom: calc(76 * var(--u));
   pointer-events: none;
 }
 .log p {
