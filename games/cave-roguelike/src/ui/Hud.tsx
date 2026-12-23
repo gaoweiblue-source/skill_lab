@@ -11,6 +11,7 @@ import { dangerHint } from "./hints";
 import { STAT_NAMES } from "./messages";
 import { MiniMap } from "./MiniMap";
 import { ItemIcon, StatIcon } from "./parts";
+import { MuteButton } from "./SoundPanel";
 import { useGame } from "./store";
 
 function promptText(run: GameState): string | null {
@@ -133,6 +134,7 @@ export function Hud({ run }: { run: GameState }) {
             <kbd>B</kbd>
             <b>{bagWeight(run.bag)}kg</b>
           </button>
+          <MuteButton />
           <button title="菜单" onClick={() => setPanel("menu")}>
             <kbd>Esc</kbd>
             <b>菜单</b>

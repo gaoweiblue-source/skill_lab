@@ -11,7 +11,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-properties": ["error", { object: "Math", property: "random" }, { object: "Date", property: "now" }],
       "no-restricted-globals": ["error", "window", "document", "localStorage"],
-      "no-restricted-imports": ["error", { patterns: ["react*", "zustand*", "**/ui/*", "**/render/*", "**/save/*"] }],
+      "no-restricted-imports": ["error", { patterns: ["react*", "zustand*", "**/ui/*", "**/render/*", "**/save/*", "**/audio/*"] }],
     },
   },
 );

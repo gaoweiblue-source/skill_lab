@@ -79,19 +79,17 @@ export function GameScreen() {
     renderer.current = r;
     const { run: current, stopWalk } = useGame.getState();
     if (current) r.setState(current);
-    const onResize = () => r.resize();
-    window.addEventListener("resize", onResize);
+    // 直接跟着状态走，一回合的事件不会因为界面合并刷新而漏掉。
+    const unsubscribe = useGame.subscribe((next, prev) => {
+      if (next.run && next.run !== prev.run) r.setState(next.run, next.events);
+    });
     return () => {
-      window.removeEventListener("resize", onResize);
+      unsubscribe();
       stopWalk();
       r.dispose();
       renderer.current = null;
     };
   }, []);
-
-  useEffect(() => {
-    if (run) renderer.current?.setState(run);
-  }, [run]);
 
   if (!run) return null;
   return (

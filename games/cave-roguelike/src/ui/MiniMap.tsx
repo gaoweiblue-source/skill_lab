@@ -3,8 +3,11 @@ import { beastVisible, floorOf } from "../core/game";
 import { at, CELLS, distance, inMap, MAP_H, MAP_W, xOf, yOf } from "../core/grid";
 import { optionsLeft } from "../core/sites";
 import type { GameState } from "../core/types";
+import { COLORS, ink } from "../render/palette";
 
-const COLORS = { "#": "#3a3135", ".": "#8a7a6c", "~": "#4f8fd0", "<": "#ffe08a", ">": "#e06a2b" } as const;
+/** 取自主调色板：墙、地、水、上行口、下行口。 */
+const TILES: Record<string, string> = { "#": "K", ".": "g", "~": "b", "<": "Y", ">": "o" };
+const colorOf = (key: string) => COLORS[ink(key)];
 const SNAP = 2.5;
 
 export function MiniMap({ run, onPick }: { run: GameState; onPick: (target: number) => void }) {
@@ -12,18 +15,18 @@ export function MiniMap({ run, onPick }: { run: GameState; onPick: (target: numb
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
-    ctx.fillStyle = "#0d0b12";
+    ctx.fillStyle = colorOf("0");
     ctx.fillRect(0, 0, MAP_W, MAP_H);
-    const dot = (p: number, color: string) => {
-      ctx.fillStyle = color;
+    const dot = (p: number, key: string) => {
+      ctx.fillStyle = colorOf(key);
       ctx.fillRect(xOf(p), yOf(p), 1, 1);
     };
-    for (let p = 0; p < CELLS; p++) if (floor.seen[p]) dot(p, COLORS[floor.tiles[p] as keyof typeof COLORS]);
-    for (const h of floor.hazards) if (!h.spent) for (const p of h.cells) if (floor.seen[p]) dot(p, "#d9534a");
-    for (const s of floor.sites) if (floor.seen[s.pos] && optionsLeft(s).length) dot(s.pos, "#9ccf6f");
-    for (const pile of floor.piles) if (floor.seen[pile.pos]) dot(pile.pos, pile.item === "relic" ? "#f2a541" : "#d3b8f5");
-    for (const b of floor.beasts) if (beastVisible(run, b)) dot(b.pos, "#ff5a3c");
-    dot(run.pos, "#ffffff");
+    for (let p = 0; p < CELLS; p++) if (floor.seen[p]) dot(p, TILES[floor.tiles[p]]);
+    for (const h of floor.hazards) if (!h.spent) for (const p of h.cells) if (floor.seen[p]) dot(p, "r");
+    for (const s of floor.sites) if (floor.seen[s.pos] && optionsLeft(s).length) dot(s.pos, "e");
+    for (const pile of floor.piles) if (floor.seen[pile.pos]) dot(pile.pos, pile.item === "relic" ? "y" : "p");
+    for (const b of floor.beasts) if (beastVisible(run, b)) dot(b.pos, "r");
+    dot(run.pos, "w");
   }, [run, floor]);
 
   /** 小地图的格子很小，允许点偏一点，吸附到最近的已探索地面。 */

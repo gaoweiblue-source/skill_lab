@@ -1,3 +1,17 @@
+const KEYS = [
+  ["E", "拾取、查看、取水、上下层"],
+  ["C", "扎营"],
+  ["B", "背包"],
+  ["L", "开关灯"],
+  ["F", "举火"],
+  ["Q", "等一回合"],
+  ["1", "口粮"],
+  ["2", "水"],
+  ["3", "草药"],
+  ["H", "帮助"],
+  ["M", "静音"],
+];
+
 export const HelpText = () => (
   <dl className="help">
     <dt>生存</dt>
@@ -10,9 +24,11 @@ export const HelpText = () => (
     <dd>没法打，只能绕开、举火吓退或硬闯。它们怕篝火。</dd>
     <dt>操作</dt>
     <dd>
-      <kbd>E</kbd> 拾取、查看、取水、上下层　<kbd>C</kbd> 扎营　<kbd>B</kbd> 背包　<kbd>L</kbd> 开关灯
-      <br />
-      <kbd>F</kbd> 举火　<kbd>Q</kbd> 等一回合　<kbd>1</kbd> 口粮　<kbd>2</kbd> 水　<kbd>3</kbd> 草药　<kbd>H</kbd> 帮助
+      {KEYS.map(([key, text]) => (
+        <span key={key}>
+          <kbd>{key}</kbd> {text}
+        </span>
+      ))}
     </dd>
   </dl>
 );

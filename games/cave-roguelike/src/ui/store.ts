@@ -2,19 +2,23 @@ import { create } from "zustand";
 import { beastAt, entersHazard, walkCost } from "../core/dangers";
 import { interactionAt, newGame, step } from "../core/game";
 import { pathTo, route, xOf, yOf } from "../core/grid";
-import type { Action, GameState } from "../core/types";
+import type { Action, GameEvent, GameState } from "../core/types";
 import type { CaveId } from "../data/caves";
 import { HAZARDS } from "../data/dangers";
 import type { Bag } from "../data/items";
 import { STEP_MS } from "../render/renderer";
 import { claim, finishRun, loadPrep, loadProfile, loadRun, OWNER_KEY, owns, savePrep, saveRun, type Profile } from "../save/save";
+import { cuesOf } from "../audio/cues";
+import { playCues } from "./sound";
 import { describe, effectText, type Message } from "./messages";
 
-export type Panel = "bag" | "camp" | "help" | "leave" | "menu" | "site" | null;
+export type Panel = "bag" | "camp" | "help" | "leave" | "menu" | "site" | "sound" | null;
 
 interface Ui {
   screen: "title" | "prep" | "game";
   run: GameState | null;
+  /** 走到 run 这个状态的那一回合里发生的事，供动画使用。 */
+  events: readonly GameEvent[];
   /** 标题页"继续探险"用的存档。 */
   saved: GameState | null;
   profile: Profile;
@@ -82,8 +86,9 @@ export const useGame = create<Ui>()((set, get) => {
     }
     const result = step(run, action);
     say(result.events.map(describe).filter((m) => m !== null));
+    playCues(cuesOf(run, result.state, result.events));
     if (result.state === run) return true;
-    set({ run: result.state });
+    set({ run: result.state, events: result.events });
     const hurt = result.events.filter((e) => e.type === "hurt");
     if (hurt.length) set({ hit: { id: ++messageId, text: hurt.map((e) => effectText(e.damage)).join("　") } });
     if (result.state.status !== "exploring") {
@@ -102,7 +107,7 @@ export const useGame = create<Ui>()((set, get) => {
 
   const enter = (run: GameState, text: string) => {
     claim(storage, TAB);
-    set({ screen: "game", run, saved: null, panel: null, notice: null, away: false, hit: null, log: [] });
+    set({ screen: "game", run, events: [], saved: null, panel: null, notice: null, away: false, hit: null, log: [] });
     say([{ text, tone: "plain" }]);
   };
 
@@ -125,6 +130,7 @@ export const useGame = create<Ui>()((set, get) => {
   return {
     screen: "title",
     run: null,
+    events: [],
     saved: boot.run,
     profile: loadProfile(storage),
     notice: boot.broken ? "上次的存档已损坏，只能重新开始。" : null,
