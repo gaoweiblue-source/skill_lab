@@ -1,5 +1,7 @@
 import { STATS, type GameEvent, type Reject, type Stat, type Stats } from "../core/types";
 import { HAZARDS, type BeastKind, type HazardKind } from "../data/dangers";
+import { USE } from "../core/use";
+import { press } from "./layout";
 import { ITEMS, type ItemId } from "../data/items";
 import { SITES, type SiteKind, type SiteOptionId } from "../data/sites";
 
@@ -19,14 +21,15 @@ const LOW_TEXT: Record<Stat, string> = {
   spirit: "心神不宁，需要光和休息。",
 };
 
-const REJECT_TEXT: Partial<Record<Reject, string>> = {
+const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
   nothing: "这里没什么可做的。",
   tooHeavy: "背包装不下了，先丢点东西。",
   noItem: "已经用完了。",
   noLamp: "没带油灯。",
-  lampOff: "先按 L 点亮油灯。",
+  lampOff: () => `先${press("L", "油灯")}点亮油灯。`,
   noOil: "灯油不够了。",
   noTent: "没有可用的帐篷。",
+  noBedroll: "没有可用的睡袋。",
   noFire: "生火需要柴捆和火绒盒。",
   badSpot: "这里不行，换一块空地。",
   statFull: "现在用不上。",
@@ -41,7 +44,7 @@ export interface Message {
   tone: Tone;
 }
 
-const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", water: "喝掉一袋水", herb: "嚼了一株草药" };
+const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药" };
 
 const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
   rockfall: "头顶的石头砸了下来！",
@@ -73,7 +76,7 @@ export function describe(event: GameEvent): Message | null {
   switch (event.type) {
     case "rejected": {
       const text = REJECT_TEXT[event.reason];
-      return text ? say(text, "bad") : null;
+      return text ? say(typeof text === "string" ? text : text(), "bad") : null;
     }
     case "found":
       if (event.what === "down") return say("发现了向下的通道。", "good");
@@ -82,8 +85,10 @@ export function describe(event: GameEvent): Message | null {
       return say(`看到了${ITEMS[event.what].name}。`, "good");
     case "picked":
       return say(event.item === "relic" ? "拿到遗物了！现在活着走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
-    case "used":
-      return say(`${USED_TEXT[event.item] ?? "用掉一件东西"}，${STAT_NAMES[event.stat]} +${event.gain}。`);
+    case "used": {
+      const costs = STATS.filter((k) => (USE[event.item]?.[k] ?? 0) < 0).map((k) => `，${STAT_NAMES[k]} ${USE[event.item]![k]}`);
+      return say(`${USED_TEXT[event.item] ?? "用掉一件东西"}，${STAT_NAMES[event.stat]} +${event.gain}${costs.join("")}。`);
+    }
     case "dropped":
       return say(`丢下一件${ITEMS[event.item].name}。`);
     case "filled":
@@ -100,6 +105,7 @@ export function describe(event: GameEvent): Message | null {
       return say("灯灭了，四周一片漆黑。", "bad");
     case "camped":
       if (event.tent && event.fire) return say("支起帐篷，守着篝火睡了一觉。", "good");
+      if (event.bedroll) return say(event.fire ? "钻进睡袋，挨着篝火睡了一觉。" : "钻进睡袋，将就睡了一觉。", "good");
       if (event.tent) return say("在帐篷里歇了一觉。", "good");
       if (event.fire) return say("靠着篝火打了个盹。", "good");
       return say("裹紧衣服，勉强睡了一会儿。");

@@ -6,6 +6,10 @@
 
 和仓库里的 Skill Lab 互不依赖，是纯静态网页，没有服务端。
 
+每次探险都会带回余火，走得越深越多，失败也算。攒够了会解锁新的物品和洞窟，但不会让角色变强。见过的东西记在图鉴里。
+
+电脑用键盘和鼠标玩；手机和平板横竖屏都能玩，最窄 360 像素。
+
 ## 运行
 
 需要 Node 22.12 以上。
@@ -19,12 +23,13 @@ npm run dev        # http://localhost:5199
 | 命令 | 作用 |
 |---|---|
 | `npm run build` | 类型检查并构建到 `dist/`，可放到任意静态托管 |
-| `npm test` | 单元、地图生成、存档和平衡测试 |
-| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，并检查 32 色、各级缩放和实际声音输出 |
-| `npm run balance` | 让机器人每组跑 1000 局，打印生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
+| `npm run build:offline` | 构建后合成单个 HTML（默认 `dist/深洞余火.html`，也可以 `npm run build:offline -- /想要的/路径.html`），断网双击就能玩 |
+| `npm test` | 单元、地图生成、存档、解锁、种子和平衡测试 |
+| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，以及 32 色、各级缩放和实际声音输出 |
+| `npm run balance` | 让机器人每组跑 1000 局，分别打印初始物品和全部解锁时的生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
 | `npm run lint` | 代码检查 |
 
-网址后加 `?seed=123` 可固定地图。
+结算页的种子（如 `L1-000003V-T`）可以复制给别人，在备包页填入就是同一张图；开头的字母是洞窟，后面的数字是地图版本。网址后加 `?seed=123` 也能固定地图。
 
 按 M 静音；音效和环境声的音量在标题或菜单的"声音"里调，会记住。浏览器要等第一次点击或按键后才允许出声。系统开启"减少动态效果"时，画面只画静止帧。
 
@@ -38,9 +43,11 @@ npm run dev        # http://localhost:5199
 | `src/render/` | 像素素材和渲染。画面先画成 32 色的颜色编号，光照只是换色表，最后才放大到画布 |
 | `src/audio/` | 合成音效、环境声，以及哪个事件响什么声音 |
 | `src/ui/` | React 界面、输入、状态 |
-| `src/save/` | localStorage 存档、旧版本迁移、标签页占用、声音设置 |
-| `tools/` | 平衡机器人和批量模拟 |
+| `src/save/` | localStorage 存档、旧版本迁移、标签页占用、余火和图鉴进度、引导和声音设置 |
+| `tools/` | 平衡机器人、批量模拟、最强背包搜索（`npx tsx tools/climb.ts`）和离线打包 |
 
 改画面时注意：颜色必须取自 `src/render/palette.ts`，危险地形的预兆要通过 `tests/art.test.ts` 的亮度对比检查，不能只靠颜色。素材来源见 `CREDITS.md`。
 
-调平衡时改 `src/data/balance.ts`，再运行 `npm run balance`。
+调平衡时改 `src/data/balance.ts`，再运行 `npm run balance`。解锁门槛在 `src/data/unlocks.ts`。
+
+改了地图生成，就要把 `src/core/seed.ts` 的 `MAP_VERSION` 加 1，旧种子才会提示版本不符，而不是给出另一张图；`tests/meta.test.ts` 的地图指纹会提醒。

@@ -4,7 +4,7 @@ import { CAUSE_TEXT } from "../src/ui/messages";
 import { newGame } from "../src/core/game";
 import { CAVE_IDS } from "../src/data/caves";
 import { BEST, PACKS } from "../tools/packs";
-import { enter, expectEnding, findScript, pack, perform, type Script } from "./driver";
+import { enter, expectEnding, findScript, pack, perform, unlockAll, type Script } from "./driver";
 
 test.beforeEach(({ page }) => {
   page.on("pageerror", (error) => {
@@ -65,6 +65,7 @@ test("两个标签页不会互相覆盖存档", async ({ page, context }) => {
 });
 
 test("刷新后保留备包选择；第 1 版存档还能接着玩", async ({ page }) => {
+  await unlockAll(page);
   await page.goto("/");
   await page.getByRole("button", { name: "新的探险" }).click();
   await page.getByRole("button", { name: "热泉" }).click();

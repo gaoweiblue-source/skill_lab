@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CAVES, CAVE_IDS } from "../src/data/caves";
 import { COLORS } from "../src/render/palette";
-import { enter } from "./driver";
+import { enter, unlockAll } from "./driver";
 
 let problems: string[];
 test.beforeEach(({ page }) => {
@@ -54,6 +54,7 @@ const colorsOn = (page: Page) =>
   });
 
 test("标题和三个洞窟的画面都不超出 32 色", async ({ page }) => {
+  await unlockAll(page);
   await page.goto("/?seed=5");
   await page.waitForTimeout(200);
   const all = new Set(await colorsOn(page));

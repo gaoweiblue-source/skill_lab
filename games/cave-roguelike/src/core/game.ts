@@ -10,7 +10,8 @@ import { Rng } from "./rng";
 import { choose, siteHere } from "./sites";
 import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, isClear, look, withFloor } from "./state";
 import { idleCost, stepCost } from "./survival";
-import type { Action, GameEvent, GameState, Pile, Reject, Stat, Stats, StepResult } from "./types";
+import { STATS, type Action, type GameEvent, type GameState, type Pile, type Reject, type Stats, type StepResult } from "./types";
+import { USABLE, USE } from "./use";
 
 export * from "./state";
 
@@ -33,6 +34,7 @@ export function newGame(seed: number, cave: CaveId, bag: Bag, id = String(seed))
     stats: { food: B.statMax, water: B.statMax, strength: B.statMax, spirit: B.statMax },
     bag: { ...bag },
     tentUses: ITEMS.tent.durability!,
+    bedrollUses: ITEMS.bedroll.durability!,
     tinderUses: ITEMS.tinder.durability!,
     lampOn: true,
     lampFuel: 0,
@@ -152,7 +154,7 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
         events.push({ type: "filled", count });
       } else {
         const before = s.stats.water;
-        next = applyStats(next, { water: B.use.water }, events);
+        next = applyStats(next, B.use.water, events);
         events.push({ type: "drank", gain: Math.round(next.stats.water - before) });
       }
       return idle(next, events);
@@ -167,16 +169,17 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
   }
 }
 
-export const USABLE: Partial<Record<ItemId, Stat>> = { ration: "food", water: "water", herb: "strength" };
-
 function consume(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reject {
   const stat = USABLE[item];
   if (!stat) return "notUsable";
   if (s.bag[item] <= 0) return "noItem";
   if (s.stats[stat] >= B.statMax) return "statFull";
+  const effect = USE[item]!;
+  // 苦茶和肉干会耗水，快渴死时不让用，免得一次误点送命。
+  if (STATS.some((k) => s.stats[k] + (effect[k] ?? 0) <= 0)) return "tooWeak";
   let bag = withItem(s.bag, item, -1);
   if (item === "water") bag = withItem(bag, "emptyBag", 1);
-  const next = applyStats({ ...s, bag }, { [stat]: B.use[item as keyof typeof B.use] }, events);
+  const next = applyStats({ ...s, bag }, effect, events);
   events.push({ type: "used", item, stat, gain: Math.round(next.stats[stat] - s.stats[stat]) });
   return idle(next, events);
 }
@@ -195,26 +198,30 @@ function drop(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reje
 
 export interface CampChoice {
   tent: boolean;
+  /** 睡袋和帐篷只能用一样。 */
+  bedroll?: boolean;
   fire: boolean;
 }
 
 /** 扎营对四要素的影响，界面预览和实际结算共用。 */
-export function campDelta(s: GameState, { tent, fire }: CampChoice): Stats {
+export function campDelta(s: GameState, { tent, fire, bedroll = false }: CampChoice): Stats {
   const c = B.camp;
-  const exposed = !tent && !fire && feltTemp(s) < c.exposedBelow;
+  const exposed = !tent && !bedroll && !fire && feltTemp(s) < c.exposedBelow;
   return {
     food: -c.cost.food,
     water: -c.cost.water,
     strength:
       c.base.strength +
       (tent ? c.tent.strength : 0) +
+      (bedroll ? c.bedroll.strength : 0) +
       (fire ? c.fire.strength : 0) +
       (exposed ? c.exposedStrength : 0),
-    spirit: c.base.spirit + (tent ? c.tent.spirit : 0) + (fire ? c.fire.spirit : 0),
+    spirit: c.base.spirit + (tent ? c.tent.spirit : 0) + (bedroll ? c.bedroll.spirit : 0) + (fire ? c.fire.spirit : 0),
   };
 }
 
 export const canPitch = (s: GameState): boolean => s.bag.tent > 0 && s.tentUses > 0;
+export const canUnroll = (s: GameState): boolean => s.bag.bedroll > 0 && s.bedrollUses > 0;
 export const canBurn = (s: GameState): boolean => s.bag.wood > 0 && s.bag.tinder > 0 && s.tinderUses > 0;
 
 /** 篝火生在旁边的空地上；四周都没空地才生在脚下。 */
@@ -229,15 +236,23 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
   if (!canCamp(s)) return "badSpot";
   if (beastTooClose(s)) return "beastNear";
   if (choice.tent && !canPitch(s)) return "noTent";
+  if (choice.bedroll && (choice.tent || !canUnroll(s))) return "noBedroll";
   if (choice.fire && !canBurn(s)) return "noFire";
   const delta = campDelta(s, choice);
   let next: GameState = { ...s, sinceRest: 0, camps: s.camps + 1 };
-  events.push({ type: "camped", tent: choice.tent, fire: choice.fire });
+  events.push({ type: "camped", tent: choice.tent, fire: choice.fire, bedroll: !!choice.bedroll });
   if (choice.tent) {
     next = { ...next, tentUses: next.tentUses - 1 };
     if (next.tentUses === 0) {
       next = { ...next, bag: withItem(next.bag, "tent", -1) };
       events.push({ type: "wornOut", item: "tent" });
+    }
+  }
+  if (choice.bedroll) {
+    next = { ...next, bedrollUses: next.bedrollUses - 1 };
+    if (next.bedrollUses === 0) {
+      next = { ...next, bag: withItem(next.bag, "bedroll", -1) };
+      events.push({ type: "wornOut", item: "bedroll" });
     }
   }
   if (choice.fire) {

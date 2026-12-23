@@ -1,6 +1,7 @@
 import { at, CELLS, MAP_W } from "../src/core/grid";
 import type { Floor, GameState, Tile } from "../src/core/types";
 import { makeBag, type Bag } from "../src/data/items";
+import type { Store } from "../src/save/save";
 
 /** 一间空旷的 20 × 10 房间，方便精确控制位置。 */
 export function room(patch: Partial<Floor> = {}, tiles: Record<number, Tile> = {}): Floor {
@@ -41,6 +42,7 @@ export function stateIn(floor: Floor, bag: Partial<Bag> = {}, patch: Partial<Gam
     stats: { food: 100, water: 100, strength: 100, spirit: 100 },
     bag: makeBag(bag),
     tentUses: 3,
+    bedrollUses: 3,
     tinderUses: 5,
     lampOn: true,
     lampFuel: 0,
@@ -50,5 +52,15 @@ export function stateIn(floor: Floor, bag: Partial<Bag> = {}, patch: Partial<Gam
     sinceRest: 0,
     camps: 0,
     ...patch,
+  };
+}
+
+export function memory(): Store & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
   };
 }

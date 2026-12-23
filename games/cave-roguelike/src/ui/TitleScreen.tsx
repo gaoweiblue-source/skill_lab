@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { CAVES } from "../data/caves";
 import { Screen } from "../render/renderer";
 import { TitleScene } from "../render/title";
+import { Codex } from "./Codex";
+import { EmberBar } from "./Embers";
 import { HelpText } from "./HelpText";
 import { Dialog } from "./parts";
 import { SoundPanel } from "./SoundPanel";
 import { useGame } from "./store";
 
 export function TitleScreen() {
-  const { saved, profile, notice, resume, toPrep } = useGame();
+  const { saved, profile, progress, notice, resume, toPrep } = useGame();
   const [confirming, setConfirming] = useState(false);
-  const [open, setOpen] = useState<"help" | "sound" | null>(null);
+  const [open, setOpen] = useState<"codex" | "help" | "sound" | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const close = () => setOpen(null);
 
@@ -42,11 +44,12 @@ export function TitleScreen() {
           {saved && !confirming ? (
             <button onClick={() => setConfirming(true)}>新的探险</button>
           ) : (
-            <button className={saved ? "danger" : "primary"} autoFocus={!saved} onClick={toPrep}>
+            <button className={saved ? "danger" : "primary"} autoFocus={!saved} onClick={() => toPrep()}>
               {saved ? "出发后会放弃当前探险，确定？" : "新的探险"}
             </button>
           )}
           <div className="row split">
+            <button onClick={() => setOpen("codex")}>图鉴</button>
             <button onClick={() => setOpen("help")}>怎么玩</button>
             <button onClick={() => setOpen("sound")}>声音</button>
           </div>
@@ -56,7 +59,9 @@ export function TitleScreen() {
             ? `探险 ${profile.runs} 次，生还 ${profile.escapes} 次，带回遗物 ${profile.relics} 件，最高 ${profile.best} 分`
             : "还没有探险记录"}
         </p>
+        <EmberBar progress={progress} />
       </div>
+      {open === "codex" && <Codex onClose={close} />}
       {open === "help" && (
         <Dialog title="怎么玩" onClose={close}>
           <HelpText />

@@ -4,6 +4,7 @@ import { beastVisible, floorOf } from "../core/game";
 import { distance } from "../core/grid";
 import type { GameState } from "../core/types";
 import { BEAST, HAZARDS, VENT_CYCLE, VENT_ERUPTS } from "../data/dangers";
+import { press } from "./layout";
 import { effectText } from "./messages";
 
 export interface Hint {
@@ -19,7 +20,7 @@ export function dangerHint(run: GameState): Hint | null {
   const beasts = floor.beasts.filter((b) => b.mood !== "scared" && beastVisible(run, b));
   const chaser = beasts.find((b) => b.mood === "alert");
   const fire = canFlare(run);
-  if (chaser) return { text: `穴居兽追来了！${fire ? `跑开，或按 F 举火吓退（灯油 ${BEAST.flareOil}）` : "快跑，它跑不过你"}`, urgent: true };
+  if (chaser) return { text: `穴居兽追来了！${fire ? `跑开，或${press("F", "举火")}吓退（灯油 ${BEAST.flareOil}）` : "快跑，它跑不过你"}`, urgent: true };
 
   const hazard =
     hazardAt(run, run.pos) ??
@@ -28,7 +29,7 @@ export function dangerHint(run: GameState): Hint | null {
     const safe = (VENT_ERUPTS - ventPhase(run, hazard) - 1 + VENT_CYCLE) % VENT_CYCLE;
     return safe
       ? { text: `喷口平静，接下来 ${safe} 步是安全的`, urgent: false }
-      : { text: `喷口在冒泡，下一步就喷！按 Q 等一下（${effectText(HAZARDS.vent.damage)}）`, urgent: true };
+      : { text: `喷口在冒泡，下一步就喷！${press("Q", "等一下")}等一回合（${effectText(HAZARDS.vent.damage)}）`, urgent: true };
   }
   if (hazard?.kind === "thinIce") {
     return iceHolds(run)
@@ -39,6 +40,6 @@ export function dangerHint(run: GameState): Hint | null {
 
   const crawler = beasts.find((b) => b.kind === "crawler");
   if (crawler) return { text: `穴居兽在睡觉，离它 ${BEAST.wakeRange} 格内会惊醒`, urgent: false };
-  if (beasts.length) return { text: `蝙蝠群在乱飞，绕开它${fire ? "，或按 F 举火驱散" : ""}`, urgent: false };
+  if (beasts.length) return { text: `蝙蝠群在乱飞，绕开它${fire ? `，或${press("F", "举火")}驱散` : ""}`, urgent: false };
   return null;
 }

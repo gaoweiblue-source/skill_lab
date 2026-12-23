@@ -1,6 +1,7 @@
 import type { Stat } from "../core/types";
+import type { CaveId } from "../data/caves";
 import type { ItemId } from "../data/items";
-import { art, type Art } from "./raster";
+import { art, recolor, type Art } from "./raster";
 
 const WATER = art(`
 .....kkk....
@@ -31,6 +32,19 @@ export const ITEM_ART: Record<ItemId, Art> = {
 kYtkk111kk34
 kttk11111k33
 kkkkkkkkkkkk`),
+  bedroll: art(`
+............
+............
+..kkkkkkkk..
+.kbbbkbbbbk.
+kbcckBkccbBk
+kbckbBbkcbBk
+kbckBkBkcbBk
+kbckkbBkcbBk
+kbbckkkcbbBk
+.kBBBBBBBBk.
+.k4k4444k4k.
+..kkkkkkkk..`),
   lamp: art(`
 ....kkkk....
 ...k4..4k...
@@ -96,6 +110,19 @@ kwWrrrrrrWgk
 .kt4444443k.
 ..k333333k..
 ...kkkkkk...`),
+  jerky: art(`
+............
+.kkk........
+krrRkkk.....
+krsrRrRkk...
+kRrRrrsrRk..
+.kRrsrRrrRk.
+..kRrRrrsrRk
+...kkRrrRrRk
+.kkk.kkRRRk.
+krsrkk.kkk..
+kRRrRRk.....
+.kkkkk......`),
   water: WATER,
   emptyBag: art(`
 ............
@@ -123,6 +150,19 @@ keeeEkEEeeEk
 ....krrrk...
 .....kEk....
 .....kkk....`),
+  tea: art(`
+...w..w.....
+....w..w....
+...w..w.....
+............
+.kkkkkkkkk..
+kWeeeeeeWkk.
+kwWEEEEWgk.k
+kwwWWWWggk.k
+.kwwWWWgk.k.
+.kwwWWggkk..
+..kwWWgk....
+...kkkk.....`),
   cloak: art(`
 ....kkkk....
 ...kpvvvk...
@@ -135,6 +175,19 @@ kvvVvkkvVvVk
 kvvVvkkvVvVk
 kvVVvkkvVVVk
 kVVVkkkkVVVk
+.kkkk..kkkk.`),
+  mantle: art(`
+....kkkk....
+...kwwWWk...
+..kwWkkWgk..
+..kWkkkkgk..
+.kkwwooWgkk.
+kwwWWkkWWggk
+kwWcWkkWcWgk
+kwWWWkkWWWgk
+kwWcWkkWcWgk
+kWWWgkkWWggk
+kgggkkkkgggk
 .kkkk..kkkk.`),
   crystal: art(`
 .....kk.....
@@ -300,4 +353,25 @@ kWwvvkkVVwWk
 ..kgWWWWgk..
 ...kkkkkk...
 ............`),
+};
+
+const CAVE = art(`
+....kkkkk...
+..kk34443kk.
+.k344433343k
+.k443kkk344k
+k443k000k343
+k43k00000k34
+k43k00000k34
+k33k00000k33
+k34k00000k43
+k43k00000k34
+k3kk00000kk3
+kkkkkkkkkkkk`);
+
+/** 洞口图标，各用本洞的岩石颜色。 */
+export const CAVE_ART: Record<CaveId, Art> = {
+  limestone: CAVE,
+  ice: recolor(CAVE, { "3": "B", "4": "c" }),
+  hot: recolor(CAVE, { "3": "R", "4": "o" }),
 };

@@ -47,6 +47,8 @@ export function connectSound(): () => void {
   const unlock = () => engine.unlock();
   const onKey = (e: KeyboardEvent) => {
     unlock();
+    // 在输入框里打字母 M 不算静音。
+    if (e.target instanceof HTMLInputElement && e.target.type === "text") return;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMute();
   };
   const onClick = (e: MouseEvent) => {
@@ -54,11 +56,14 @@ export function connectSound(): () => void {
   };
   const onHide = () => engine.setHidden(document.hidden);
   window.addEventListener("pointerdown", unlock, true);
+  // 触屏要等手指抬起，浏览器才允许出声。
+  window.addEventListener("pointerup", unlock, true);
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("click", onClick, true);
   document.addEventListener("visibilitychange", onHide);
   return () => {
     window.removeEventListener("pointerdown", unlock, true);
+    window.removeEventListener("pointerup", unlock, true);
     window.removeEventListener("keydown", onKey, true);
     window.removeEventListener("click", onClick, true);
     document.removeEventListener("visibilitychange", onHide);

@@ -75,6 +75,7 @@ export interface GameState {
   stats: Stats;
   bag: Bag;
   tentUses: number;
+  bedrollUses: number;
   tinderUses: number;
   lampOn: boolean;
   lampFuel: number;
@@ -97,7 +98,7 @@ export type Action =
   /** 泼一把灯油让火猛地窜起来，吓退野兽。 */
   | { type: "flare" }
   | { type: "choose"; option: SiteOptionId }
-  | { type: "camp"; tent: boolean; fire: boolean };
+  | { type: "camp"; tent: boolean; fire: boolean; bedroll?: boolean };
 
 export type Reject =
   | "over"
@@ -110,6 +111,7 @@ export type Reject =
   | "lampOff"
   | "noOil"
   | "noTent"
+  | "noBedroll"
   | "noFire"
   | "badSpot"
   | "statFull"
@@ -131,7 +133,7 @@ export type GameEvent =
   | { type: "lamp"; on: boolean }
   | { type: "oilAdded"; left: number }
   | { type: "oilOut" }
-  | { type: "camped"; tent: boolean; fire: boolean }
+  | { type: "camped"; tent: boolean; fire: boolean; bedroll: boolean }
   | { type: "wornOut"; item: ItemId }
   | { type: "low"; stat: Stat }
   | { type: "hazardSeen"; kind: HazardKind }

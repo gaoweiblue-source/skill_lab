@@ -3,7 +3,7 @@ import { CELLS } from "../core/grid";
 import { STATS, type GameState } from "../core/types";
 import { CAVES, type CaveId } from "../data/caves";
 import { BEAST_KINDS, HAZARD_KINDS } from "../data/dangers";
-import { emptyBag, ITEM_IDS, STANDARD_PACK, type Bag } from "../data/items";
+import { emptyBag, ITEM_IDS, ITEMS, STANDARD_PACK, type Bag } from "../data/items";
 import { SITE_KINDS, SITES } from "../data/sites";
 
 const VERSION = 2;
@@ -111,7 +111,7 @@ function isRun(v: unknown): v is GameState {
     ITEM_IDS.every((id) => isCount(bag[id])) &&
     Array.isArray(v.phantoms) &&
     v.phantoms.every(isCell) &&
-    [v.turns, v.tentUses, v.tinderUses, v.lampFuel, v.steps, v.sinceRest, v.camps].every(isCount) &&
+    [v.turns, v.tentUses, v.bedrollUses, v.tinderUses, v.lampFuel, v.steps, v.sinceRest, v.camps].every(isCount) &&
     typeof v.lampOn === "boolean"
   );
 }
@@ -123,10 +123,16 @@ function migrateRun(value: unknown): unknown {
     ...value,
     phantoms: [],
     turns: value.steps,
-    bag: { ...emptyBag(), ...(isObject(value.bag) ? value.bag : {}) },
     floors: value.floors.map((f) => (isObject(f) ? { ...f, hazards: [], beasts: [], sites: [] } : f)),
   };
 }
+
+/** 旧存档没有后来新增的物品，补成 0 件。 */
+const addNewItems = (value: unknown): unknown =>
+  isObject(value) ? { bedrollUses: ITEMS.bedroll.durability, ...value, bag: { ...emptyBag(), ...(isObject(value.bag) ? value.bag : {}) } } : value;
+
+/** 存储里有没有任何旧记录。 */
+export const hasRecords = (store: Store): boolean => [RUN_KEY, PROFILE_KEY, PREP_KEY].some((key) => store.getItem(key) !== null);
 
 function read(store: Store, key: string, migrate = (value: unknown): unknown => value): unknown {
   const text = store.getItem(key);
@@ -153,7 +159,7 @@ export function loadProfile(store: Store): Profile {
 
 export function loadRun(store: Store): LoadedRun {
   try {
-    const value = read(store, RUN_KEY, migrateRun);
+    const value = addNewItems(read(store, RUN_KEY, migrateRun));
     if (value === undefined) return { run: null, broken: false };
     if (!isRun(value)) throw new Error("存档内容不完整");
     if (value.id !== loadProfile(store).lastRunId) return { run: value, broken: false };
