@@ -1,14 +1,21 @@
+/* 界面颜色都取自 src/render/palette.ts 的 32 色主调色板。 */
 :root {
   --u: 2px;
+  /* 画布上一个逻辑像素的大小。 */
+  --px: 4px;
   --ink: #0d0b12;
-  --panel: #1f1a26;
-  --panel-hi: #3b3246;
-  --line: #5b4c63;
+  --panel: #1c1722;
+  --panel-hi: #332a38;
+  --line: #4e4550;
   --text: #f4efe4;
-  --dim: #b3a8b3;
-  --amber: #f2a541;
-  --good: #9ccf6f;
-  --bad: #ff8a70;
+  --dim: #b5aca8;
+  --amber: #f8b843;
+  --good: #74ab4f;
+  --bad: #e5883f;
+  --danger: #cf4434;
+  --cold: #93d3e3;
+  /* 每四个像素填三个，代替半透明。 */
+  --mesh: conic-gradient(var(--ink) 75%, transparent 0) 0 0 / calc(2 * var(--u)) calc(2 * var(--u));
   color-scheme: dark;
 }
 
@@ -75,7 +82,7 @@ canvas {
   color: var(--bad);
 }
 .cold {
-  color: #a5e0f0;
+  color: var(--cold);
 }
 .hot {
   color: var(--bad);
@@ -101,12 +108,12 @@ button {
   color: var(--text);
   background: var(--panel-hi);
   border: var(--u) solid var(--ink);
-  box-shadow: inset 0 var(--u) 0 #57496480;
+  box-shadow: inset 0 var(--u) 0 #4e4550;
   padding: calc(1 * var(--u)) calc(6 * var(--u));
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  background: #54465f;
+  background: #4e4550;
 }
 button:active:not(:disabled) {
   transform: translateY(var(--u));
@@ -119,16 +126,16 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: #8a4a20;
+  background: #7f3f33;
 }
 button.primary:hover {
-  background: #a85d2a;
+  background: #b45f3d;
 }
 button.danger {
-  background: #7e2a2a;
+  background: #57292b;
 }
 button.on {
-  background: #5e4a24;
+  background: #5c4638;
   box-shadow: inset 0 0 0 var(--u) var(--amber);
 }
 button.ghost {
@@ -184,35 +191,40 @@ kbd {
   overflow: auto;
 }
 .title {
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
-  gap: calc(6 * var(--u));
-  background: radial-gradient(circle at 50% 22%, #3a2418 0, var(--ink) 45%);
+  position: relative;
+  height: 100%;
 }
-.title h1 {
-  font-size: calc(36 * var(--u));
-  line-height: 1.1;
-  color: var(--amber);
-}
-.title .hero {
+.cover {
+  position: absolute;
+  left: calc(20 * var(--u));
+  top: 0;
+  bottom: 0;
+  width: calc(232 * var(--u));
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(9 * var(--u));
 }
-.title .hero img {
-  width: calc(32 * var(--u));
-  height: calc(32 * var(--u));
+.cover h1 {
+  font-size: calc(48 * var(--u));
+  line-height: 1;
+  color: var(--amber);
+  text-shadow:
+    calc(2 * var(--u)) calc(2 * var(--u)) 0 #57292b,
+    0 calc(2 * var(--u)) 0 #57292b;
 }
-.title .stack {
-  min-width: calc(200 * var(--u));
-}
-.how {
-  width: calc(400 * var(--u));
+.row.split button {
+  flex: 1;
 }
 
 .help {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: calc(2 * var(--u)) calc(8 * var(--u));
+}
+.help span {
+  white-space: nowrap;
+  margin-right: calc(8 * var(--u));
 }
 .help dt {
   color: var(--amber);
@@ -244,13 +256,13 @@ kbd {
   justify-content: space-between;
 }
 .cave.ice b {
-  color: #a5e0f0;
+  color: var(--cold);
 }
 .cave.hot b {
-  color: #ffab7a;
+  color: #e5883f;
 }
 .cave.limestone b {
-  color: #dcc09a;
+  color: #d8b985;
 }
 .range li,
 .preview li {
@@ -309,7 +321,7 @@ em {
 .cell {
   height: calc(21 * var(--u));
   padding: 0;
-  background: #54475f;
+  background: #4e4550;
   border: var(--u) solid var(--ink);
   display: flex;
   align-items: center;
@@ -319,7 +331,7 @@ em {
   grid-column: span 2;
 }
 .cell.empty {
-  background: #2b2433;
+  background: #332a38;
 }
 .cell .icon + .icon {
   margin-left: calc(-8 * var(--u));
@@ -340,29 +352,32 @@ em {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 0 calc(3 * var(--u)) #a83a2ab0;
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--danger);
 }
-/* 受伤：全屏闪红，角色头顶飘字。 */
+/* 受伤：四边闪一下粗红框，角色头顶飘字；中间留空，看得清发生了什么。 */
 .hit {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
-  animation: flash 0.35s steps(3) forwards;
+}
+.hit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 calc(8 * var(--u)) var(--danger);
+  animation: vanish 0.3s steps(1) forwards;
 }
 .hit b {
-  color: #fff;
-  background: #8e2f25;
+  color: var(--text);
+  background: #7f3f33;
   padding: 0 calc(4 * var(--u));
   animation: rise 1.3s steps(12) forwards;
 }
-@keyframes flash {
-  from {
-    background-color: #a83a2a99;
-  }
+@keyframes vanish {
   to {
-    background-color: transparent;
+    opacity: 0;
   }
 }
 @keyframes rise {
@@ -420,16 +435,16 @@ em {
   color: var(--dim);
 }
 .stat.food i {
-  background: #c98a4b;
+  background: #aa8761;
 }
 .stat.water i {
-  background: #4f8fd0;
+  background: #4f97c4;
 }
 .stat.strength i {
-  background: #c04a35;
+  background: #cf4434;
 }
 .stat.spirit i {
-  background: #8d6bd0;
+  background: #8b6ad2;
 }
 .stat.low > b,
 .stat.low > span {
@@ -448,9 +463,16 @@ em {
   .stat.low > b,
   .stat.low > span,
   .sleep,
-  .hit,
   .end-shade {
     animation: none;
+  }
+  .hit::before {
+    display: none;
+  }
+  /* 飘字不动，到时间照样消失。 */
+  .hit b {
+    transform: translateY(calc(-26 * var(--u)));
+    animation: vanish 1.6s steps(1) forwards;
   }
 }
 .info {
@@ -474,11 +496,13 @@ em {
   left: calc(6 * var(--u));
   /* 高过底部居中的提示和按钮，长句子才不会被挡住。 */
   bottom: calc(76 * var(--u));
+  /* 角色在正中，灯光照到 4 格半；日志只用这以外的地方，不盖住危险。 */
+  max-width: calc(50vw - 72 * var(--px) - 8 * var(--u));
   pointer-events: none;
 }
 .log p {
   width: fit-content;
-  background: #0d0b12c0;
+  background: var(--ink);
   padding: 0 calc(4 * var(--u));
 }
 .log p:not(:last-child) {
@@ -494,18 +518,18 @@ em {
   gap: calc(4 * var(--u));
 }
 .prompt {
-  background: #5e4a24;
+  background: #5c4638;
   white-space: nowrap;
 }
 .hint {
-  background: #0d0b12d0;
+  background: var(--ink);
   color: var(--amber);
   padding: 0 calc(5 * var(--u));
   white-space: nowrap;
 }
 .hint.urgent {
-  color: #fff;
-  background: #8e2f25;
+  color: var(--text);
+  background: #7f3f33;
 }
 .quick {
   display: flex;
@@ -526,7 +550,7 @@ em {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #0d0b1299;
+  background: var(--mesh);
   z-index: 2;
 }
 .end-shade {
@@ -607,4 +631,48 @@ em {
 }
 .tally .icon {
   vertical-align: middle;
+}
+
+/* 声音 */
+.sound-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+.volume span {
+  width: calc(40 * var(--u));
+}
+.volume b {
+  width: calc(16 * var(--u));
+  text-align: right;
+}
+.volume input {
+  appearance: none;
+  flex: 1;
+  height: calc(14 * var(--u));
+  background: linear-gradient(to right, var(--amber) var(--fill), var(--ink) 0) center / 100% calc(6 * var(--u)) no-repeat;
+  cursor: pointer;
+}
+.volume input:focus-visible {
+  outline: var(--u) solid var(--amber);
+}
+.volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(6 * var(--u));
+  height: calc(14 * var(--u));
+  background: var(--text);
+  border: var(--u) solid var(--ink);
+}
+.volume input::-moz-range-thumb {
+  width: calc(6 * var(--u));
+  height: calc(14 * var(--u));
+  border-radius: 0;
+  background: var(--text);
+  border: var(--u) solid var(--ink);
 }

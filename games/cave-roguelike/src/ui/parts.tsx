@@ -3,7 +3,8 @@ import { bagCells } from "../core/bag";
 import type { Stat } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
-import { ITEM_ART, spriteUrl, STAT_ART } from "../render/sprites";
+import { ITEM_ART, STAT_ART } from "../render/icons";
+import { spriteUrl } from "../render/sprite-url";
 
 export const ItemIcon = ({ item, big }: { item: ItemId; big?: boolean }) => (
   <img className={big ? "icon big" : "icon"} src={spriteUrl(ITEM_ART[item])} alt="" draggable={false} />

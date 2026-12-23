@@ -11,6 +11,7 @@ import { SITES } from "../data/sites";
 import { HelpText } from "./HelpText";
 import { CAUSE_TEXT, effectText, STAT_NAMES } from "./messages";
 import { BagGrid, Dialog, ItemIcon, Meter, StatIcon } from "./parts";
+import { SoundPanel } from "./SoundPanel";
 import { useGame } from "./store";
 
 function BagPanel({ run, close }: { run: GameState; close: () => void }) {
@@ -183,6 +184,7 @@ function MenuPanel({ close }: { close: () => void }) {
           继续
         </button>
         <button onClick={() => setPanel("help")}>怎么玩</button>
+        <button onClick={() => setPanel("sound")}>声音</button>
         <button onClick={toTitle}>回到标题</button>
       </div>
     </Dialog>
@@ -256,6 +258,8 @@ export function Panels({ run }: { run: GameState }) {
       return <LeavePanel close={close} />;
     case "menu":
       return <MenuPanel close={close} />;
+    case "sound":
+      return <SoundPanel onClose={close} />;
     case "help":
       return (
         <Dialog title="怎么玩" onClose={close}>
