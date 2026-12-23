@@ -62,4 +62,14 @@ export const CAVE_PALETTES: Record<CaveId, CavePalette> = {
     faceDark: "#4f7fa6",
     edge: "#d9f4f8",
   },
+  hot: {
+    floor: "#6b4a3f",
+    floorLight: "#8f6248",
+    floorDark: "#523531",
+    top: "#3b2229",
+    topLight: "#532f33",
+    face: "#a35a3c",
+    faceDark: "#6e3630",
+    edge: "#e0a066",
+  },
 };

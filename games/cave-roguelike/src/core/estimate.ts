@@ -1,5 +1,5 @@
 import { BALANCE as B } from "../data/balance";
-import { LAYERS, layerTemp, type CaveId } from "../data/caves";
+import { CAVES, LAYERS, layerTemp, type CaveId } from "../data/caves";
 import type { Bag } from "../data/items";
 import { bagWeight } from "./bag";
 import { stepCost } from "./survival";
@@ -16,7 +16,7 @@ export function estimateRange(cave: CaveId, bag: Bag): Stats {
   const costAt = (stat: Stat, walked: number) =>
     layers.reduce(
       (sum, layer) =>
-        sum + stepCost({ temp: layerTemp(cave, layer) + warmth, load, sinceRest: walked, lit: walked < oilSteps, layer })[stat],
+        sum + stepCost({ temp: layerTemp(cave, layer) + warmth, load, sinceRest: walked, lit: walked < oilSteps, layer, gloom: CAVES[cave].gloom })[stat],
       0,
     ) / LAYERS;
   const reach = (stat: Stat, supply: number) => {

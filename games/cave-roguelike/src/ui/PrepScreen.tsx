@@ -11,7 +11,7 @@ import { useGame } from "./store";
 const PACKABLE = ITEM_IDS.filter((id) => ITEMS[id].packMax > 0);
 
 export function PrepScreen() {
-  const { cave, pack, setCave, setPack, start, toTitle } = useGame();
+  const { cave, pack, saved, setCave, setPack, start, toTitle } = useGame();
   const range = estimateRange(cave, pack);
   const change = (item: ItemId, delta: number) => {
     const next = withItem(pack, item, delta);
@@ -77,6 +77,7 @@ export function PrepScreen() {
           <button onClick={() => setPack(STANDARD_PACK)}>标准包</button>
           <button onClick={() => setPack(emptyBag())}>清空</button>
         </div>
+        {saved && <p className="bad">进洞会放弃还没走完的那次探险。</p>}
         <div className="row end">
           <button onClick={toTitle}>返回</button>
           <button className="primary" onClick={start}>

@@ -1,10 +1,12 @@
-import { floorOf, isLit, visibleCells } from "../core/game";
+import { ventPhase } from "../core/dangers";
+import { beastVisible, floorOf, isLit, visibleCells } from "../core/game";
 import { at, CELLS, inMap, MAP_W, xOf, yOf } from "../core/grid";
-import type { GameState } from "../core/types";
+import type { Beast, GameState } from "../core/types";
+import { optionsLeft } from "../core/sites";
 import { BALANCE } from "../data/balance";
 import { CAVE_PALETTES } from "./palette";
-import { FIRE_ART, HERO_ART, ITEM_ART, spriteOf, type Facing } from "./sprites";
-import { paintFloor, paintSpring, TILE } from "./tiles";
+import { BEAST_ART, FIRE_ART, HERO_ART, ITEM_ART, SITE_ART, SLEEPING_ART, spriteOf, type Facing } from "./sprites";
+import { paintFloor, paintHazard, paintSpring, TILE } from "./tiles";
 
 const VIEW_W = 320;
 const VIEW_H = 180;
@@ -28,6 +30,8 @@ export class Renderer {
   private visible = new Uint8Array(CELLS);
   private facing: Facing = "down";
   private from = 0;
+  private beastsFrom: number[] = [];
+  private turnedAt = -Infinity;
   private movedAt = -Infinity;
   private strides = 0;
   private scale = 1;
@@ -60,6 +64,7 @@ export class Renderer {
 
   setState(state: GameState): void {
     const prev = this.state;
+    if (prev === state) return;
     this.state = state;
     const sameFloor = prev?.id === state.id && prev.layer === state.layer;
     if (!sameFloor) {
@@ -73,6 +78,8 @@ export class Renderer {
       this.movedAt = performance.now();
       this.strides++;
     }
+    this.beastsFrom = (sameFloor ? floorOf(prev) : floorOf(state)).beasts.map((b) => b.pos);
+    this.turnedAt = performance.now();
     this.visible.fill(0);
     for (const p of visibleCells(state)) this.visible[p] = 1;
   }
@@ -117,6 +124,16 @@ export class Renderer {
 
     put(this.terrain.canvas, 0, 0);
     for (const s of floor.springs) paintSpring(ctx, xOf(s.pos) * TILE - camera.x, yOf(s.pos) * TILE - camera.y, s.left, slow);
+    for (const h of floor.hazards) {
+      const phase = h.kind === "vent" ? ventPhase(state, h) : 0;
+      for (const p of h.cells) paintHazard(ctx, xOf(p) * TILE - camera.x, yOf(p) * TILE - camera.y, h, p, phase, now);
+    }
+    for (const s of floor.sites) {
+      ctx.globalAlpha = optionsLeft(s).length ? 1 : 0.45;
+      put(spriteOf(SITE_ART[s.kind]), xOf(s.pos) * TILE, yOf(s.pos) * TILE);
+      ctx.globalAlpha = 1;
+    }
+    for (const p of state.phantoms) if (Math.floor(now / 90) % 7) put(spriteOf(ITEM_ART.crystal), xOf(p) * TILE + 2, yOf(p) * TILE + 2 - slow);
     for (const p of floor.piles) {
       const x = xOf(p.pos) * TILE + 2;
       const y = yOf(p.pos) * TILE + 2;
@@ -140,7 +157,51 @@ export class Renderer {
       put(spriteOf(HERO_ART[this.facing][stride]), heroX, heroY - (walking || slow ? 1 : 0));
     }
 
+    const glide = Math.min(1, (now - this.turnedAt) / STEP_MS);
+    const seen = floor.beasts.flatMap((b, i) => {
+      if (!beastVisible(state, b)) return [];
+      const from = this.beastsFrom[i] ?? b.pos;
+      const slide = (a: number, z: number) => Math.round((a + (z - a) * glide) * TILE);
+      return [{ b, x: slide(xOf(from), xOf(b.pos)), y: slide(yOf(from), yOf(b.pos)), flip: xOf(state.pos) > xOf(b.pos) }];
+    });
+    for (const { b, x, y, flip } of seen) {
+      const asleep = b.kind === "crawler" && b.mood === "calm";
+      const sprite = spriteOf(asleep ? SLEEPING_ART : BEAST_ART[b.kind][b.kind === "bats" ? quick : Math.floor(now / 220) % 2]);
+      ctx.fillStyle = "rgba(13,11,18,.5)";
+      ctx.fillRect(x + 2 - camera.x, y + 13 - camera.y, 12, 2);
+      ctx.save();
+      ctx.translate(x - camera.x + (flip ? TILE : 0), y - camera.y + (asleep ? slow : 0));
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0);
+      ctx.restore();
+    }
+
     this.shade(state, camera, heroX, heroY, quick);
+    for (const { b, x, y, flip } of seen) this.mark(b, x - camera.x, y - camera.y, flip, now);
+  }
+
+  /** 光照之后再画：黑暗里的反光眼睛，以及睡着和惊醒的记号。 */
+  private mark(b: Beast, x: number, y: number, flip: boolean, now: number): void {
+    const { ctx } = this;
+    const dot = (color: string, dx: number, dy: number, w: number, h: number) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + dx, y + dy, w, h);
+    };
+    if (!this.visible[b.pos] && now % 2600 > 160) {
+      const color = b.mood === "alert" ? "#ff5a3c" : "#ffe08a";
+      const eyes = flip ? 9 : 2;
+      dot(color, eyes, 7, 2, 2);
+      dot(color, eyes + 4, 7, 2, 2);
+    }
+    if (b.kind !== "crawler") return;
+    if (b.mood === "alert") {
+      dot("#1a1420", 6, -8, 4, 11);
+      dot("#ff5a3c", 7, -7, 2, 6);
+      dot("#ff5a3c", 7, 0, 2, 2);
+    } else if (b.mood === "calm") {
+      const rise = Math.floor(now / 500) % 3;
+      for (const [dx, dy, w] of [[0, 0, 4], [2, 1, 1], [1, 2, 1], [0, 3, 4]]) dot("#d3b8f5", 10 + rise + dx, 0 - rise + dy, w, 1);
+    }
   }
 
   private shade(state: GameState, camera: { x: number; y: number }, heroX: number, heroY: number, flicker: number): void {

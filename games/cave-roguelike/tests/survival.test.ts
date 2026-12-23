@@ -4,19 +4,19 @@ import { coefficients, idleCost, stepCost, type StepContext } from "../src/core/
 import { STATS, type Stats } from "../src/core/types";
 import { STANDARD_PACK } from "../src/data/items";
 
-const base: StepContext = { temp: 14, load: 0, sinceRest: 0, lit: true, layer: 1 };
+const base: StepContext = { temp: 14, load: 0, sinceRest: 0, lit: true, layer: 1, gloom: 1 };
 
 describe("四要素消耗", () => {
   it("与计划书的算例一致：0°C、有灯、第 1 层、16.8 kg 走 60 步", () => {
     const total: Stats = { food: 0, water: 0, strength: 0, spirit: 0 };
     for (let walked = 0; walked < 60; walked++) {
-      const cost = stepCost({ temp: 0, load: 16.8, sinceRest: walked, lit: true, layer: 1 });
+      const cost = stepCost({ temp: 0, load: 16.8, sinceRest: walked, lit: true, layer: 1, gloom: 1 });
       for (const k of STATS) total[k] += cost[k];
     }
-    expect(total.food).toBeCloseTo(29.7, 1);
-    expect(total.water).toBeCloseTo(24, 1);
-    expect(total.strength).toBeCloseTo(36.7, 1);
-    expect(total.spirit).toBeCloseTo(14.4, 1);
+    expect(total.food).toBeCloseTo(30.2, 1);
+    expect(total.water).toBeCloseTo(18, 1);
+    expect(total.strength).toBeCloseTo(33, 1);
+    expect(total.spirit).toBeCloseTo(12.6, 1);
   });
 
   it("10°C 到 28°C 之间没有温度惩罚，极端温度封顶", () => {

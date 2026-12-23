@@ -1,5 +1,7 @@
 import type { CaveId } from "../data/caves";
+import type { BeastKind, HazardKind } from "../data/dangers";
 import type { Bag, ItemId } from "../data/items";
+import type { SiteKind, SiteOptionId } from "../data/sites";
 
 export const STATS = ["food", "water", "strength", "spirit"] as const;
 export type Stat = (typeof STATS)[number];
@@ -14,6 +16,34 @@ export interface Pile {
   count: number;
 }
 
+/** 一片连着的危险地形。 */
+export interface Hazard {
+  kind: HazardKind;
+  cells: number[];
+  /** 已触发过，不再有危险。喷口不会失效。 */
+  spent: boolean;
+  /** 喷口各自错开的节拍。 */
+  offset: number;
+}
+
+export interface Beast {
+  kind: BeastKind;
+  pos: number;
+  home: number;
+  /** calm 睡着或乱飞；alert 正在追；scared 逃回窝，不伤人。 */
+  mood: "calm" | "alert" | "scared";
+  timer: number;
+  spotted: boolean;
+}
+
+/** 可以停下来做选择的地点。 */
+export interface Site {
+  kind: SiteKind;
+  pos: number;
+  done: SiteOptionId[];
+  loot: { item: ItemId; count: number }[];
+}
+
 export interface Floor {
   /** 按行展开的 Tile 字符串。 */
   tiles: string;
@@ -26,6 +56,9 @@ export interface Floor {
   springs: { pos: number; left: number }[];
   piles: Pile[];
   fires: number[];
+  hazards: Hazard[];
+  beasts: Beast[];
+  sites: Site[];
 }
 
 export interface GameState {
@@ -34,7 +67,7 @@ export interface GameState {
   cave: CaveId;
   status: "exploring" | "dead" | "escaped";
   causes: Stat[];
-  /** 生成下一层用的随机数状态。 */
+  /** 野兽和幻觉用的随机数状态。地图只由种子决定，不受行动影响。 */
   rng: number;
   layer: number;
   floors: Floor[];
@@ -45,6 +78,10 @@ export interface GameState {
   tinderUses: number;
   lampOn: boolean;
   lampFuel: number;
+  /** 低精神时看见的假晶石，只在本层有效。 */
+  phantoms: number[];
+  /** 经过的回合，含原地行动。 */
+  turns: number;
   steps: number;
   sinceRest: number;
   camps: number;
@@ -57,6 +94,9 @@ export type Action =
   | { type: "use"; item: ItemId }
   | { type: "drop"; item: ItemId }
   | { type: "toggleLamp" }
+  /** 泼一把灯油让火猛地窜起来，吓退野兽。 */
+  | { type: "flare" }
+  | { type: "choose"; option: SiteOptionId }
   | { type: "camp"; tent: boolean; fire: boolean };
 
 export type Reject =
@@ -67,16 +107,21 @@ export type Reject =
   | "noItem"
   | "notUsable"
   | "noLamp"
+  | "lampOff"
   | "noOil"
   | "noTent"
   | "noFire"
   | "badSpot"
-  | "statFull";
+  | "statFull"
+  | "noBeast"
+  | "beastNear"
+  | "choose"
+  | "tooWeak";
 
 export type GameEvent =
   | { type: "rejected"; reason: Reject }
   | { type: "moved" }
-  | { type: "found"; what: ItemId | "spring" | "down" | "up" }
+  | { type: "found"; what: ItemId | SiteKind | "spring" | "down" }
   | { type: "picked"; item: ItemId; count: number }
   | { type: "used"; item: ItemId; stat: Stat; gain: number }
   | { type: "dropped"; item: ItemId }
@@ -89,6 +134,16 @@ export type GameEvent =
   | { type: "camped"; tent: boolean; fire: boolean }
   | { type: "wornOut"; item: ItemId }
   | { type: "low"; stat: Stat }
+  | { type: "hazardSeen"; kind: HazardKind }
+  | { type: "spotted"; kind: BeastKind }
+  | { type: "roused" }
+  | { type: "shaken" }
+  | { type: "flared"; count: number }
+  | { type: "hurt"; by: HazardKind | BeastKind; damage: Partial<Stats> }
+  | { type: "iceHeld" }
+  | { type: "chose"; option: SiteOptionId; gained: { item: ItemId; count: number }[] }
+  | { type: "phantom"; kind: "steps" | "light" }
+  | { type: "phantomGone" }
   | { type: "died"; causes: Stat[] }
   | { type: "escaped" };
 

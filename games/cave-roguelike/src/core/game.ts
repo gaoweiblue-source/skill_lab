@@ -1,83 +1,32 @@
 import { BALANCE as B } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
+import type { SiteKind } from "../data/sites";
 import { generateFloor } from "../gen/floor";
-import { bagWeight, canPack, fits, withItem } from "./bag";
-import { at, DIRS, distance, hasSight, inMap, xOf, yOf } from "./grid";
+import { canPack, fits, withItem } from "./bag";
+import { beastAt, beastTooClose, endTurn, flare, pushThrough, triggerHazard } from "./dangers";
+import { at, DIRS, inMap, xOf, yOf } from "./grid";
 import { Rng } from "./rng";
-import { idleCost, stepCost, type StepContext } from "./survival";
-import { STATS, type Action, type Floor, type GameEvent, type GameState, type Pile, type Reject, type Stat, type Stats, type StepResult } from "./types";
+import { choose, siteHere } from "./sites";
+import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, isClear, look, withFloor } from "./state";
+import { idleCost, stepCost } from "./survival";
+import type { Action, GameEvent, GameState, Pile, Reject, Stat, Stats, StepResult } from "./types";
 
-export const floorOf = (s: GameState): Floor => s.floors[s.layer - 1];
+export * from "./state";
 
-/** 出入口和水源要留空，不能扎营或堆东西。 */
-export const canCamp = (s: GameState): boolean => floorOf(s).tiles[s.pos] === ".";
-
-const nearFire = (floor: Floor, pos: number): boolean => floor.fires.some((f) => distance(f, pos) <= B.fireRadius);
-
-export const lampLit = (s: GameState): boolean => s.lampOn && s.bag.lamp > 0 && (s.lampFuel > 0 || s.bag.oil > 0);
-
-export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s), s.pos);
-
-export function feltTemp(s: GameState, pos = s.pos): number {
-  const floor = floorOf(s);
-  return floor.temps[pos] + (s.bag.cloak > 0 ? B.cloakWarmth : 0) + (nearFire(floor, pos) ? B.fireWarmth : 0);
-}
-
-export const contextOf = (s: GameState): StepContext => ({
-  temp: feltTemp(s),
-  load: bagWeight(s.bag),
-  sinceRest: s.sinceRest,
-  lit: isLit(s),
-  layer: s.layer,
-});
-
-/** 当前能直接看见的格子。 */
-export function visibleCells(s: GameState): number[] {
-  const { tiles } = floorOf(s);
-  const range = isLit(s) ? B.sightLit : B.sightDark;
-  const cells: number[] = [];
-  for (let dy = -range; dy <= range; dy++) {
-    for (let dx = -range; dx <= range; dx++) {
-      const x = xOf(s.pos) + dx;
-      const y = yOf(s.pos) + dy;
-      if (dx * dx + dy * dy > range * range + 1 || !inMap(x, y)) continue;
-      if (hasSight(tiles, s.pos, at(x, y))) cells.push(at(x, y));
-    }
-  }
-  return cells;
-}
-
-const withFloor = (s: GameState, patch: Partial<Floor>): GameState => ({
-  ...s,
-  floors: s.floors.map((f, i) => (i === s.layer - 1 ? { ...f, ...patch } : f)),
-});
-
-function look(s: GameState, events: GameEvent[]): GameState {
-  const floor = floorOf(s);
-  const fresh = visibleCells(s).filter((p) => !floor.seen[p]);
-  if (!fresh.length) return s;
-  const seen = floor.seen.slice();
-  for (const p of fresh) {
-    seen[p] = 1;
-    if (p === floor.down) events.push({ type: "found", what: "down" });
-    if (floor.tiles[p] === "~") events.push({ type: "found", what: "spring" });
-    for (const pile of floor.piles) if (pile.pos === p) events.push({ type: "found", what: pile.item });
-  }
-  return withFloor(s, { seen });
-}
+/** 每层地图各用一个由种子推出的随机数，和玩家怎么走无关。 */
+const floorRng = (seed: number, layer: number): Rng => new Rng(Math.imul(seed ^ (layer * 0x9e3779b1), 0x85ebca6b));
 
 export function newGame(seed: number, cave: CaveId, bag: Bag, id = String(seed)): GameState {
   if (!canPack(bag)) throw new Error("背包超出限制");
-  const rng = new Rng(seed);
-  const floor = generateFloor(rng, cave, 1);
+  const floor = generateFloor(floorRng(seed, 1), cave, 1);
   const state: GameState = {
     id,
     seed,
     cave,
     status: "exploring",
     causes: [],
-    rng: rng.state,
+    rng: seed | 0,
     layer: 1,
     floors: [floor],
     pos: floor.up,
@@ -87,25 +36,13 @@ export function newGame(seed: number, cave: CaveId, bag: Bag, id = String(seed))
     tinderUses: ITEMS.tinder.durability!,
     lampOn: true,
     lampFuel: 0,
+    phantoms: [],
+    turns: 0,
     steps: 0,
     sinceRest: 0,
     camps: 0,
   };
   return look(state, []);
-}
-
-/** 结算四要素变化；任一项归零就结束这一局。 */
-function applyStats(s: GameState, delta: Partial<Stats>, events: GameEvent[]): GameState {
-  const stats = { ...s.stats };
-  for (const k of STATS) stats[k] = Math.min(B.statMax, stats[k] + (delta[k] ?? 0));
-  const causes = STATS.filter((k) => stats[k] <= 0);
-  for (const k of causes) stats[k] = 0;
-  if (causes.length) {
-    events.push({ type: "died", causes });
-    return { ...s, stats, status: "dead", causes };
-  }
-  for (const k of STATS) if (s.stats[k] >= B.warnBelow && stats[k] < B.warnBelow) events.push({ type: "low", stat: k });
-  return { ...s, stats };
 }
 
 const negate = (cost: Stats): Stats => ({
@@ -115,44 +52,36 @@ const negate = (cost: Stats): Stats => ({
   spirit: -cost.spirit,
 });
 
-function burnOil(s: GameState, events: GameEvent[]): GameState {
-  if (!lampLit(s)) return s;
-  let { lampFuel, bag } = s;
-  if (lampFuel <= 0) {
-    bag = withItem(bag, "oil", -1);
-    lampFuel = B.oilSteps;
-    events.push({ type: "oilAdded", left: bag.oil });
-  }
-  lampFuel--;
-  const next = { ...s, bag, lampFuel };
-  if (!lampLit(next)) events.push({ type: "oilOut" });
-  return next;
-}
-
 /** 原地花掉一个回合。 */
 function idle(s: GameState, events: GameEvent[]): GameState {
-  return burnOil(applyStats(s, negate(idleCost(contextOf(s))), events), events);
+  const next = burnOil(applyStats(s, negate(idleCost(contextOf(s))), events), 1, events);
+  return look(endTurn(next, events), events);
 }
 
 function move(s: GameState, dx: number, dy: number, events: GameEvent[]): GameState | Reject {
   if (Math.abs(dx) + Math.abs(dy) !== 1) return "wall";
   const x = xOf(s.pos) + dx;
   const y = yOf(s.pos) + dy;
-  if (!inMap(x, y) || floorOf(s).tiles[at(x, y)] === "#") return "wall";
+  const to = at(x, y);
+  if (!inMap(x, y) || floorOf(s).tiles[to] === "#") return "wall";
   events.push({ type: "moved" });
-  let next: GameState = { ...s, pos: at(x, y) };
+  const beast = beastAt(s, to);
+  let next: GameState = beast ? pushThrough(s, beast, s.pos, events) : s;
+  next = { ...next, pos: to };
   const cost = stepCost(contextOf(next));
   next = { ...next, steps: s.steps + 1, sinceRest: s.sinceRest + 1 };
-  return look(burnOil(applyStats(next, negate(cost), events), events), events);
+  next = burnOil(applyStats(next, negate(cost), events), 1, events);
+  if (next.status === "exploring") next = triggerHazard(next, s.pos, events);
+  return look(endTurn(next, events), events);
 }
 
 function changeLayer(s: GameState, layer: number, events: GameEvent[]): GameState {
-  let next = withFloor(s, { fires: [] });
+  // 离开后篝火熄灭，野兽各自回窝，回来时不会被堵在出口。
+  const beasts = floorOf(s).beasts.map((b) => ({ ...b, pos: b.home, mood: "calm" as const, timer: 0 }));
+  let next: GameState = { ...withFloor(s, { fires: [], beasts }), phantoms: [] };
   const descending = layer > s.layer;
   if (layer > next.floors.length) {
-    const rng = new Rng(next.rng);
-    const floor = generateFloor(rng, next.cave, layer);
-    next = { ...next, floors: [...next.floors, floor], rng: rng.state };
+    next = { ...next, floors: [...next.floors, generateFloor(floorRng(next.seed, layer), next.cave, layer)] };
   }
   const floor = next.floors[layer - 1];
   next = { ...next, layer, pos: descending ? floor.up : floor.down! };
@@ -162,6 +91,7 @@ function changeLayer(s: GameState, layer: number, events: GameEvent[]): GameStat
 
 export type Interaction =
   | { type: "pick"; item: ItemId; fits: boolean }
+  | { type: "site"; kind: SiteKind }
   | { type: "drink" | "fill"; left: number }
   | { type: "down" | "up" | "exit" };
 
@@ -173,11 +103,13 @@ function pileHere(s: GameState): Pile | undefined {
   return here.find((p) => fits(withItem(s.bag, p.item, 1))) ?? here[0];
 }
 
-/** 脚下能做的事，按拾取、取水、上下楼的顺序取第一个。 */
+/** 脚下能做的事，按拾取、事件、取水、上下楼的顺序取第一个。 */
 export function interactionAt(s: GameState): Interaction | null {
   const floor = floorOf(s);
   const pile = pileHere(s);
   if (pile) return { type: "pick", item: pile.item, fits: fits(withItem(s.bag, pile.item, 1)) };
+  const site = siteHere(s);
+  if (site) return { type: "site", kind: site.kind };
   const spring = floor.springs.find((p) => p.pos === s.pos);
   if (spring && spring.left > 0) {
     if (s.bag.emptyBag > 0 && fits(filledBag(s.bag, 1))) return { type: "fill", left: spring.left };
@@ -207,6 +139,8 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
       events.push({ type: "picked", item: pile.item, count });
       return idle(withFloor({ ...s, bag }, { piles }), events);
     }
+    case "site":
+      return "choose";
     case "fill":
     case "drink": {
       let count = target.type === "fill" ? Math.min(target.left, s.bag.emptyBag) : 1;
@@ -285,14 +219,15 @@ export const canBurn = (s: GameState): boolean => s.bag.wood > 0 && s.bag.tinder
 
 /** 篝火生在旁边的空地上；四周都没空地才生在脚下。 */
 function fireSpot(s: GameState): number {
-  const { tiles, fires, piles } = floorOf(s);
-  const taken = [...fires, ...piles.map((p) => p.pos)];
+  const floor = floorOf(s);
+  const taken = [...floor.fires, ...floor.piles.map((p) => p.pos)];
   const spots = DIRS.map(([dx, dy]) => at(xOf(s.pos) + dx, yOf(s.pos) + dy));
-  return spots.find((p) => tiles[p] === "." && !taken.includes(p)) ?? s.pos;
+  return spots.find((p) => isClear(floor, p) && !taken.includes(p)) ?? s.pos;
 }
 
 function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState | Reject {
   if (!canCamp(s)) return "badSpot";
+  if (beastTooClose(s)) return "beastNear";
   if (choice.tent && !canPitch(s)) return "noTent";
   if (choice.fire && !canBurn(s)) return "noFire";
   const delta = campDelta(s, choice);
@@ -313,7 +248,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
     }
     next = withFloor(next, { fires: [...floorOf(next).fires, fireSpot(next)] });
   }
-  return look(applyStats(next, delta, events), events);
+  return look(endTurn(applyStats(next, delta, events), events), events);
 }
 
 function toggleLamp(s: GameState, events: GameEvent[]): GameState | Reject {
@@ -340,6 +275,14 @@ function perform(s: GameState, action: Action, events: GameEvent[]): GameState |
       return toggleLamp(s, events);
     case "camp":
       return camp(s, action, events);
+    case "flare": {
+      const next = flare(s, events);
+      return typeof next === "string" ? next : idle(next, events);
+    }
+    case "choose": {
+      const next = choose(s, action.option, events);
+      return typeof next === "string" ? next : idle(next, events);
+    }
   }
 }
 

@@ -1,10 +1,13 @@
-import { contextOf, feltTemp, floorOf, interactionAt, isLit, lampLit } from "../core/game";
+import { contextOf, feltTemp, interactionAt, isLit, lampLit } from "../core/game";
 import { bagWeight } from "../core/bag";
+import { canFlare } from "../core/dangers";
 import { stepCost } from "../core/survival";
 import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES, LAYERS } from "../data/caves";
 import { ITEMS, type ItemId } from "../data/items";
+import { SITES } from "../data/sites";
+import { dangerHint } from "./hints";
 import { STAT_NAMES } from "./messages";
 import { MiniMap } from "./MiniMap";
 import { ItemIcon, StatIcon } from "./parts";
@@ -18,6 +21,8 @@ function promptText(run: GameState): string | null {
       const { name, weight } = ITEMS[target.item];
       return target.fits ? `拾取${name}（${weight} kg）` : `${name}（${weight} kg）装不下，先按 B 丢东西`;
     }
+    case "site":
+      return `查看${SITES[target.kind].name}`;
     case "fill":
       return `灌满空水袋（还能取 ${target.left} 次）`;
     case "drink":
@@ -43,6 +48,7 @@ export function Hud({ run }: { run: GameState }) {
   const temp = Math.round(feltTemp(run));
   const mood = temp < BALANCE.coldBelow ? "cold" : temp > BALANCE.hotAbove ? "hot" : "mild";
   const prompt = promptText(run);
+  const hint = dangerHint(run);
   const oil = run.lampFuel + run.bag.oil * BALANCE.oilSteps;
   return (
     // 按下时不夺走焦点，否则之后的空格和回车会重复触发按钮。
@@ -70,7 +76,7 @@ export function Hud({ run }: { run: GameState }) {
             {temp}°C {{ cold: "寒冷", hot: "炎热", mild: "舒适" }[mood]}
           </span>
         </div>
-        <MiniMap floor={floorOf(run)} pos={run.pos} onPick={walkTo} />
+        <MiniMap run={run} onPick={walkTo} />
         <div className="line">
           <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${oil}` : isLit(run) ? "篝火照明" : "没有光"}</span>
           <span>距休息 {run.sinceRest} 步</span>
@@ -87,6 +93,11 @@ export function Hud({ run }: { run: GameState }) {
       </div>
 
       <div className="bottom">
+        {hint && (
+          <p className={hint.urgent ? "hint urgent" : "hint"} role="status">
+            {hint.text}
+          </p>
+        )}
         {prompt && (
           <button className="prompt" onClick={interact}>
             <kbd>E</kbd> {prompt}
@@ -104,6 +115,14 @@ export function Hud({ run }: { run: GameState }) {
             <kbd>L</kbd>
             <ItemIcon item="lamp" />
             <b>{lampLit(run) ? "开" : "关"}</b>
+          </button>
+          <button title="举火吓退附近的野兽，耗 40 步灯油" disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
+            <kbd>F</kbd>
+            <b>举火</b>
+          </button>
+          <button title="原地等一回合" onClick={() => act({ type: "wait" })}>
+            <kbd>Q</kbd>
+            <b>等</b>
           </button>
           <button title="扎营恢复力量和精神" onClick={() => setPanel("camp")}>
             <kbd>C</kbd>

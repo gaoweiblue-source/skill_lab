@@ -1,5 +1,7 @@
-import type { GameEvent, Reject, Stat } from "../core/types";
+import { STATS, type GameEvent, type Reject, type Stat, type Stats } from "../core/types";
+import { HAZARDS, type BeastKind, type HazardKind } from "../data/dangers";
 import { ITEMS, type ItemId } from "../data/items";
+import { SITES, type SiteKind, type SiteOptionId } from "../data/sites";
 
 export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", strength: "力量", spirit: "精神" };
 
@@ -22,11 +24,15 @@ const REJECT_TEXT: Partial<Record<Reject, string>> = {
   tooHeavy: "背包装不下了，先丢点东西。",
   noItem: "已经用完了。",
   noLamp: "没带油灯。",
-  noOil: "没有灯油了。",
+  lampOff: "先按 L 点亮油灯。",
+  noOil: "灯油不够了。",
   noTent: "没有可用的帐篷。",
   noFire: "生火需要柴捆和火绒盒。",
-  badSpot: "出入口和水源处不行，换个地方。",
+  badSpot: "这里不行，换一块空地。",
   statFull: "现在用不上。",
+  noBeast: "附近没有要赶走的野兽。",
+  beastNear: "野兽正在追你，没法休息。",
+  tooWeak: "你现在撑不住。",
 };
 
 export type Tone = "plain" | "good" | "bad";
@@ -36,6 +42,30 @@ export interface Message {
 }
 
 const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", water: "喝掉一袋水", herb: "嚼了一株草药" };
+
+const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
+  rockfall: "头顶的石头砸了下来！",
+  thinIce: "冰面碎了，你掉进冰水里！",
+  vent: "滚烫的蒸汽喷了你一身！",
+  crawler: "穴居兽扑上来咬了一口，又逃开了。",
+  bats: "蝙蝠扑了你一脸，吓得心慌。",
+};
+
+const CHOSE_TEXT: Record<SiteOptionId, string> = {
+  search: "你翻了翻背包，心里有点发毛。",
+  mourn: "你低头站了一会儿，心里踏实多了。",
+  follow: "你循着回声记下了一条路，小地图更新了。",
+  fill: "喝足了湖水，空袋也都灌满了。",
+  dive: "湖水冷得刺骨，你捞到了东西。",
+};
+
+/** 例如"力量 -16　精神 -8"。 */
+export const effectText = (effect: Partial<Stats>): string =>
+  STATS.filter((k) => effect[k])
+    .map((k) => `${STAT_NAMES[k]} ${effect[k]! > 0 ? "+" : ""}${effect[k]}`)
+    .join("　");
+
+const isSite = (what: string): what is SiteKind => Object.hasOwn(SITES, what);
 
 const say = (text: string, tone: Tone = "plain"): Message => ({ text, tone });
 
@@ -48,7 +78,7 @@ export function describe(event: GameEvent): Message | null {
     case "found":
       if (event.what === "down") return say("发现了向下的通道。", "good");
       if (event.what === "spring") return say("听到水声，前面有水源。", "good");
-      if (event.what === "up") return null;
+      if (isSite(event.what)) return say(`看到了${SITES[event.what].name}。`, "good");
       return say(`看到了${ITEMS[event.what].name}。`, "good");
     case "picked":
       return say(event.item === "relic" ? "拿到遗物了！现在活着走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
@@ -77,6 +107,28 @@ export function describe(event: GameEvent): Message | null {
       return say(`${ITEMS[event.item].name}用坏了。`, "bad");
     case "low":
       return say(LOW_TEXT[event.stat], "bad");
+    case "hazardSeen":
+      return say(`前面有${HAZARDS[event.kind].name}：${HAZARDS[event.kind].desc}。`, "bad");
+    case "spotted":
+      return say(event.kind === "crawler" ? "前面趴着一头穴居兽。" : "前面有一群蝙蝠在乱飞。", "bad");
+    case "roused":
+      return say("穴居兽惊醒了，朝你追来！", "bad");
+    case "shaken":
+      return say("甩掉它了。", "good");
+    case "flared":
+      return say("火苗猛地窜起，野兽逃开了。", "good");
+    case "hurt":
+      return say(`${HURT_TEXT[event.by]}${effectText(event.damage)}`, "bad");
+    case "iceHeld":
+      return say("冰面嘎吱作响，还好你够轻。");
+    case "chose": {
+      const gained = event.gained.map((g) => `${ITEMS[g.item].name} ×${g.count}`).join("、");
+      return say(gained ? `${CHOSE_TEXT[event.option]}得到${gained}。` : CHOSE_TEXT[event.option], "good");
+    }
+    case "phantom":
+      return say(event.kind === "steps" ? "身后好像有脚步声，回头什么也没有。" : "那边有什么在闪光？", "bad");
+    case "phantomGone":
+      return say("走近一看，什么都没有。是错觉。", "bad");
     case "moved":
     case "died":
     case "escaped":

@@ -1,11 +1,14 @@
 import { useEffect, useRef, type MouseEvent } from "react";
+import { beastVisible, floorOf } from "../core/game";
 import { at, CELLS, distance, inMap, MAP_H, MAP_W, xOf, yOf } from "../core/grid";
-import type { Floor } from "../core/types";
+import { optionsLeft } from "../core/sites";
+import type { GameState } from "../core/types";
 
 const COLORS = { "#": "#3a3135", ".": "#8a7a6c", "~": "#4f8fd0", "<": "#ffe08a", ">": "#e06a2b" } as const;
 const SNAP = 2.5;
 
-export function MiniMap({ floor, pos, onPick }: { floor: Floor; pos: number; onPick: (target: number) => void }) {
+export function MiniMap({ run, onPick }: { run: GameState; onPick: (target: number) => void }) {
+  const floor = floorOf(run);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
@@ -16,9 +19,12 @@ export function MiniMap({ floor, pos, onPick }: { floor: Floor; pos: number; onP
       ctx.fillRect(xOf(p), yOf(p), 1, 1);
     };
     for (let p = 0; p < CELLS; p++) if (floor.seen[p]) dot(p, COLORS[floor.tiles[p] as keyof typeof COLORS]);
+    for (const h of floor.hazards) if (!h.spent) for (const p of h.cells) if (floor.seen[p]) dot(p, "#d9534a");
+    for (const s of floor.sites) if (floor.seen[s.pos] && optionsLeft(s).length) dot(s.pos, "#9ccf6f");
     for (const pile of floor.piles) if (floor.seen[pile.pos]) dot(pile.pos, pile.item === "relic" ? "#f2a541" : "#d3b8f5");
-    dot(pos, "#ffffff");
-  }, [floor, pos]);
+    for (const b of floor.beasts) if (beastVisible(run, b)) dot(b.pos, "#ff5a3c");
+    dot(run.pos, "#ffffff");
+  }, [run, floor]);
 
   /** 小地图的格子很小，允许点偏一点，吸附到最近的已探索地面。 */
   const pick = (e: MouseEvent<HTMLCanvasElement>) => {

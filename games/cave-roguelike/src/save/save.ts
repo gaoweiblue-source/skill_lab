@@ -1,12 +1,17 @@
-import { bagScore } from "../core/bag";
+import { bagScore, canPack } from "../core/bag";
 import { CELLS } from "../core/grid";
 import { STATS, type GameState } from "../core/types";
-import { CAVES } from "../data/caves";
-import { ITEM_IDS } from "../data/items";
+import { CAVES, type CaveId } from "../data/caves";
+import { BEAST_KINDS, HAZARD_KINDS } from "../data/dangers";
+import { emptyBag, ITEM_IDS, STANDARD_PACK, type Bag } from "../data/items";
+import { SITE_KINDS, SITES } from "../data/sites";
 
-const VERSION = 1;
+const VERSION = 2;
 const RUN_KEY = "cave-roguelike/run";
 const PROFILE_KEY = "cave-roguelike/profile";
+const PREP_KEY = "cave-roguelike/prep";
+/** 正在玩这份存档的标签页。 */
+export const OWNER_KEY = "cave-roguelike/owner";
 
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -17,6 +22,12 @@ export interface Profile {
   best: number;
   /** 最近结算的一局。结算后若来不及删除存档，靠它识别并丢弃。 */
   lastRunId: string | null;
+}
+
+/** 上次备包的选择。 */
+export interface Prep {
+  cave: CaveId;
+  pack: Bag;
 }
 
 export interface LoadedRun {
@@ -32,6 +43,11 @@ const isNumber = (v: unknown): v is number => typeof v === "number" && Number.is
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 const isCell = (v: unknown): v is number => isCount(v) && v < CELLS;
 
+const oneOf = (list: readonly string[], v: unknown): boolean => typeof v === "string" && list.includes(v);
+const isList = (v: unknown, ok: (item: Record<string, unknown>) => boolean): boolean =>
+  Array.isArray(v) && v.every((item) => isObject(item) && ok(item));
+const isItems = (v: unknown): boolean => isList(v, (l) => oneOf(ITEM_IDS, l.item) && isCount(l.count));
+
 function isFloor(v: unknown): boolean {
   return (
     isObject(v) &&
@@ -44,10 +60,32 @@ function isFloor(v: unknown): boolean {
     v.seen.length === CELLS &&
     isCell(v.up) &&
     (v.down === null || isCell(v.down)) &&
-    Array.isArray(v.springs) &&
-    v.springs.every((p) => isObject(p) && isCell(p.pos) && isCount(p.left)) &&
-    Array.isArray(v.piles) &&
-    v.piles.every((p) => isObject(p) && isCell(p.pos) && isCount(p.count) && ITEM_IDS.some((id) => id === p.item)) &&
+    isList(v.springs, (p) => isCell(p.pos) && isCount(p.left)) &&
+    isList(v.piles, (p) => isCell(p.pos)) &&
+    isItems(v.piles) &&
+    isList(
+      v.hazards,
+      (h) => oneOf(HAZARD_KINDS, h.kind) && Array.isArray(h.cells) && h.cells.every(isCell) && typeof h.spent === "boolean" && isCount(h.offset),
+    ) &&
+    isList(
+      v.beasts,
+      (b) =>
+        oneOf(BEAST_KINDS, b.kind) &&
+        isCell(b.pos) &&
+        isCell(b.home) &&
+        oneOf(["calm", "alert", "scared"], b.mood) &&
+        isCount(b.timer) &&
+        typeof b.spotted === "boolean",
+    ) &&
+    isList(
+      v.sites,
+      (o) =>
+        oneOf(SITE_KINDS, o.kind) &&
+        isCell(o.pos) &&
+        isItems(o.loot) &&
+        Array.isArray(o.done) &&
+        o.done.every((id) => SITES[o.kind as keyof typeof SITES].options.some((option) => option.id === id)),
+    ) &&
     Array.isArray(v.fires) &&
     v.fires.every(isCell)
   );
@@ -71,17 +109,31 @@ function isRun(v: unknown): v is GameState {
     isCell(v.pos) &&
     STATS.every((k) => isNumber(stats[k]) && (stats[k] as number) > 0) &&
     ITEM_IDS.every((id) => isCount(bag[id])) &&
-    [v.tentUses, v.tinderUses, v.lampFuel, v.steps, v.sinceRest, v.camps].every(isCount) &&
+    Array.isArray(v.phantoms) &&
+    v.phantoms.every(isCell) &&
+    [v.turns, v.tentUses, v.tinderUses, v.lampFuel, v.steps, v.sinceRest, v.camps].every(isCount) &&
     typeof v.lampOn === "boolean"
   );
 }
 
-function read(store: Store, key: string): unknown {
+/** 第 1 版没有危险、野兽和事件点：已走过的层保持原样，没去过的层按新规则生成。 */
+function migrateRun(value: unknown): unknown {
+  if (!isObject(value) || !Array.isArray(value.floors)) return value;
+  return {
+    ...value,
+    phantoms: [],
+    turns: value.steps,
+    bag: { ...emptyBag(), ...(isObject(value.bag) ? value.bag : {}) },
+    floors: value.floors.map((f) => (isObject(f) ? { ...f, hazards: [], beasts: [], sites: [] } : f)),
+  };
+}
+
+function read(store: Store, key: string, migrate = (value: unknown): unknown => value): unknown {
   const text = store.getItem(key);
   if (text === null) return undefined;
   const data: unknown = JSON.parse(text);
-  if (!isObject(data) || data.version !== VERSION) throw new Error("存档版本不符");
-  return data.value;
+  if (!isObject(data) || (data.version !== VERSION && data.version !== 1)) throw new Error("存档版本不符");
+  return data.version === 1 ? migrate(data.value) : data.value;
 }
 
 const write = (store: Store, key: string, value: unknown): void =>
@@ -101,7 +153,7 @@ export function loadProfile(store: Store): Profile {
 
 export function loadRun(store: Store): LoadedRun {
   try {
-    const value = read(store, RUN_KEY);
+    const value = read(store, RUN_KEY, migrateRun);
     if (value === undefined) return { run: null, broken: false };
     if (!isRun(value)) throw new Error("存档内容不完整");
     if (value.id !== loadProfile(store).lastRunId) return { run: value, broken: false };
@@ -146,4 +198,43 @@ export function finishRun(store: Store, run: GameState): Profile {
     // 同上：存储不可用时只影响记录。
   }
   return profile;
+}
+
+export function loadPrep(store: Store): Prep {
+  const fallback: Prep = { cave: "limestone", pack: STANDARD_PACK };
+  try {
+    const value = read(store, PREP_KEY);
+    if (!isObject(value) || !isObject(value.pack) || !oneOf(Object.keys(CAVES), value.cave)) return fallback;
+    const pack = { ...emptyBag(), ...value.pack } as Bag;
+    const valid = Object.keys(pack).every((id) => oneOf(ITEM_IDS, id)) && Object.values(pack).every(isCount) && canPack(pack);
+    return { cave: value.cave as CaveId, pack: valid ? pack : STANDARD_PACK };
+  } catch {
+    return fallback;
+  }
+}
+
+export function savePrep(store: Store, prep: Prep): void {
+  try {
+    write(store, PREP_KEY, prep);
+  } catch {
+    // 记不住就下次重新选。
+  }
+}
+
+/** 声明这份存档由哪个标签页在玩，其他标签页随即停手。 */
+export function claim(store: Store, tab: string): void {
+  try {
+    store.setItem(OWNER_KEY, tab);
+  } catch {
+    // 存储不可用时各标签页本来就互不影响。
+  }
+}
+
+export function owns(store: Store, tab: string): boolean {
+  try {
+    const owner = store.getItem(OWNER_KEY);
+    return owner === null || owner === tab;
+  } catch {
+    return true;
+  }
 }
