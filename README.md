@@ -90,6 +90,10 @@ data/
 └── runs/             # 运行记录 JSON
 ```
 
+## 游戏
+
+`games/cave-roguelike/` 是一个独立的像素洞窟肉鸽游戏，有自己的依赖和构建，运行方法见[它的 README](games/cave-roguelike/README.md)。
+
 ## 技术栈
 
 - Next.js 15 + React 19 + Tailwind CSS

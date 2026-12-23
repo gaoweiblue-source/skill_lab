@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 独立子项目，用自己的配置检查。
+    "games/**",
   ]),
 ]);
 
