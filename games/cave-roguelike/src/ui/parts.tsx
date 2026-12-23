@@ -1,0 +1,75 @@
+import type { ReactNode } from "react";
+import { bagCells } from "../core/bag";
+import type { Stat } from "../core/types";
+import { BALANCE } from "../data/balance";
+import { ITEMS, type Bag, type ItemId } from "../data/items";
+import { ITEM_ART, spriteUrl, STAT_ART } from "../render/sprites";
+
+export const ItemIcon = ({ item, big }: { item: ItemId; big?: boolean }) => (
+  <img className={big ? "icon big" : "icon"} src={spriteUrl(ITEM_ART[item])} alt="" draggable={false} />
+);
+
+export const StatIcon = ({ stat }: { stat: Stat }) => (
+  <img className="icon" src={spriteUrl(STAT_ART[stat])} alt="" draggable={false} />
+);
+
+export function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
+  const over = value > max;
+  return (
+    <div className={over ? "meter over" : "meter"}>
+      <span>{label}</span>
+      <div className="track">
+        <i style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+      </div>
+      <b>
+        {value}/{max} {unit}
+      </b>
+    </div>
+  );
+}
+
+export function BagGrid({ bag, selected, onSelect }: { bag: Bag; selected?: ItemId | null; onSelect: (item: ItemId) => void }) {
+  const cells = bagCells(bag);
+  const used = cells.reduce((sum, c) => sum + c.slots, 0);
+  return (
+    <div className="bag-grid">
+      {cells.map((cell, i) => {
+        const item = cell.items[0];
+        return (
+          <button
+            key={i}
+            className={`cell${cell.slots > 1 ? " wide" : ""}${cell.items.includes(selected!) ? " on" : ""}`}
+            title={`${ITEMS[item].name}：${ITEMS[item].desc}`}
+            aria-label={`${ITEMS[item].name} ×${cell.items.length}`}
+            onClick={() => onSelect(item)}
+          >
+            {cell.items.map((id, n) => (
+              <ItemIcon key={n} item={id} />
+            ))}
+          </button>
+        );
+      })}
+      {Array.from({ length: Math.max(0, BALANCE.maxSlots - used) }, (_, i) => (
+        <span key={`empty-${i}`} className="cell empty" />
+      ))}
+    </div>
+  );
+}
+
+export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose?: () => void }) {
+  return (
+    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
+      <section className="panel dialog" role="dialog" aria-label={title}>
+        <h2>
+          {title}
+          {onClose && (
+            <button className="ghost" onClick={onClose} aria-label="关闭">
+              Esc 关闭
+            </button>
+          )}
+        </h2>
+        {children}
+      </section>
+    </div>
+  );
+}

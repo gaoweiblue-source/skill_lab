@@ -1,0 +1,36 @@
+/** 平衡常数。改动后运行 `npm run balance` 查看生还率。 */
+export const BALANCE = {
+  statMax: 100,
+  warnBelow: 25,
+  /** 每走一步的基础消耗。 */
+  perStep: { food: 0.33, water: 0.4, strength: 0.28, spirit: 0.2 },
+  coldBelow: 10,
+  hotAbove: 28,
+  extremeMax: 3,
+  coldEffect: { food: 0.5, strength: 0.35, spirit: 0.2 },
+  heatEffect: { water: 0.8, strength: 0.25, spirit: 0.2 },
+  fatigueSteps: 120,
+  freeLoadRatio: 0.6,
+  loadSlope: 1.25,
+  darkSpirit: 3,
+  spiritPerLayer: 0.15,
+  /** 原地行动只消耗食物和水，按走一步的比例计。 */
+  idleRatio: 0.5,
+  maxWeight: 20,
+  maxSlots: 14,
+  sightLit: 4,
+  sightDark: 2,
+  oilSteps: 150,
+  cloakWarmth: 8,
+  fireWarmth: 15,
+  fireRadius: 3,
+  camp: {
+    cost: { food: 8, water: 8 },
+    base: { strength: 15, spirit: -5 },
+    tent: { strength: 25, spirit: 20 },
+    fire: { strength: 10, spirit: 20 },
+    exposedBelow: 5,
+    exposedStrength: -10,
+  },
+  use: { ration: 30, water: 35, herb: 20 },
+} as const;
