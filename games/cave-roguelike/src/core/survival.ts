@@ -9,6 +9,8 @@ export interface StepContext {
   sinceRest: number;
   lit: boolean;
   layer: number;
+  /** 洞窟的精神消耗倍率。 */
+  gloom: number;
 }
 
 const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
@@ -31,6 +33,7 @@ export function stepCost(ctx: StepContext): Stats {
     strength: perStep.strength * fatigue * burden * (1 + c.strength * cold + h.strength * heat),
     spirit:
       perStep.spirit *
+      ctx.gloom *
       (ctx.lit ? 1 : B.darkSpirit) *
       (1 + c.spirit * cold + h.spirit * heat) *
       (1 + B.spiritPerLayer * (ctx.layer - 1)),

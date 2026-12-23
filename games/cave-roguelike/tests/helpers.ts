@@ -20,6 +20,9 @@ export function room(patch: Partial<Floor> = {}, tiles: Record<number, Tile> = {
     springs: [],
     piles: [],
     fires: [],
+    hazards: [],
+    beasts: [],
+    sites: [],
     ...patch,
   };
 }
@@ -41,6 +44,8 @@ export function stateIn(floor: Floor, bag: Partial<Bag> = {}, patch: Partial<Gam
     tinderUses: 5,
     lampOn: true,
     lampFuel: 0,
+    phantoms: [],
+    turns: 0,
     steps: 0,
     sinceRest: 0,
     camps: 0,

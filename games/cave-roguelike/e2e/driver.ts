@@ -3,6 +3,7 @@ import type { Action, GameState, Stat } from "../src/core/types";
 import type { CaveId } from "../src/data/caves";
 import { CAVES } from "../src/data/caves";
 import { ITEM_IDS, ITEMS, type Bag } from "../src/data/items";
+import { SITES } from "../src/data/sites";
 import { play, type BotOptions } from "../tools/bot";
 
 export interface Script {
@@ -24,6 +25,7 @@ export function findScript(cave: CaveId, bag: Bag, ending: "relic" | Stat, opts?
 }
 
 const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
+const OPTIONS = Object.values(SITES).flatMap((s) => s.options);
 const USE_KEYS: Partial<Record<string, string>> = { ration: "1", water: "2", herb: "3" };
 
 export async function pack(page: Page, script: Script): Promise<void> {
@@ -56,9 +58,23 @@ export async function perform(page: Page, actions: Action[], pause = 0): Promise
         break;
       case "drop":
         await page.keyboard.press("b");
-        await page.locator(".dialog").getByRole("button", { name: ITEMS[action.item].name }).first().click();
+        // 与别的东西同格时，再点一下才会选中它。
+        for (let n = 0; n < 2; n++) {
+          await page.locator(".cell", { has: page.locator("img") }).and(page.getByRole("button", { name: `${ITEMS[action.item].name} ×` })).first().click();
+          if ((await page.locator(".detail b").first().textContent())!.startsWith(ITEMS[action.item].name)) break;
+        }
         await page.getByRole("button", { name: "丢下" }).click();
         await page.keyboard.press("Escape");
+        break;
+      case "choose":
+        await page.keyboard.press("e");
+        await page.locator(".option", { hasText: OPTIONS.find((o) => o.id === action.option)!.label }).click();
+        break;
+      case "wait":
+        await page.keyboard.press("q");
+        break;
+      case "flare":
+        await page.keyboard.press("f");
         break;
       default:
         throw new Error(`脚本不支持 ${action.type}`);

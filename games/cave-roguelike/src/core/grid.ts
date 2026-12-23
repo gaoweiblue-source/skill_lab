@@ -16,6 +16,10 @@ export const inMap = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 
 
 export const distance = (a: number, b: number): number => Math.hypot(xOf(a) - xOf(b), yOf(a) - yOf(b));
 
+const NEIGHBORS: readonly number[][] = Array.from({ length: CELLS }, (_, p) =>
+  DIRS.filter(([dx, dy]) => inMap(xOf(p) + dx, yOf(p) + dy)).map(([dx, dy]) => at(xOf(p) + dx, yOf(p) + dy)),
+);
+
 export interface Flood {
   dist: Int32Array;
   prev: Int32Array;
@@ -30,15 +34,39 @@ export function flood(start: number, passable: (pos: number) => boolean): Flood 
   dist[start] = 0;
   for (let i = 0; i < order.length; i++) {
     const cur = order[i];
-    for (const [dx, dy] of DIRS) {
-      const x = xOf(cur) + dx;
-      const y = yOf(cur) + dy;
-      if (!inMap(x, y)) continue;
-      const next = at(x, y);
+    for (const next of NEIGHBORS[cur]) {
       if (dist[next] >= 0 || !passable(next)) continue;
       dist[next] = dist[cur] + 1;
       prev[next] = cur;
       order.push(next);
+    }
+  }
+  return { dist, prev, order };
+}
+
+const MAX_COST = 64;
+
+/** 带代价的最短路；cost 返回进入某格的整数代价（1 到 64），0 表示走不了。order 按总代价从近到远。 */
+export function route(start: number, cost: (pos: number) => number): Flood {
+  const dist = new Int32Array(CELLS).fill(-1);
+  const prev = new Int32Array(CELLS).fill(-1);
+  const settled = new Uint8Array(CELLS);
+  const order: number[] = [];
+  const buckets: number[][] = [[start]];
+  dist[start] = 0;
+  for (let d = 0; d < buckets.length; d++) {
+    for (const cur of buckets[d] ?? []) {
+      if (settled[cur]) continue;
+      settled[cur] = 1;
+      order.push(cur);
+      for (const next of NEIGHBORS[cur]) {
+        if (settled[next]) continue;
+        const step = Math.min(MAX_COST, cost(next));
+        if (step <= 0 || (dist[next] >= 0 && dist[next] <= d + step)) continue;
+        dist[next] = d + step;
+        prev[next] = cur;
+        (buckets[d + step] ??= []).push(next);
+      }
     }
   }
   return { dist, prev, order };

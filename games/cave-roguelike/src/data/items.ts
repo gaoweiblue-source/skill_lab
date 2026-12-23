@@ -10,6 +10,10 @@ export const ITEM_IDS = [
   "herb",
   "cloak",
   "crystal",
+  "coin",
+  "fossil",
+  "pearl",
+  "opal",
   "relic",
 ] as const;
 
@@ -39,10 +43,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   water: { name: "水袋", weight: 1, slots: 1, stack: 2, packMax: 10, desc: "水 +35，空袋可在水源灌满" },
   emptyBag: { name: "空水袋", weight: 0.2, slots: 1, stack: 2, packMax: 0, desc: "在水源处灌满" },
   herb: { name: "草药", weight: 0.4, slots: 1, stack: 3, packMax: 6, desc: "力量 +20" },
-  cloak: { name: "斗篷", weight: 2, slots: 1, stack: 1, packMax: 1, desc: "体感 +8°C，热的地方别带" },
+  cloak: { name: "斗篷", weight: 2, slots: 1, stack: 1, packMax: 1, desc: "体感 +6°C，热的地方别带" },
   crystal: { name: "晶石", weight: 0.5, slots: 1, stack: 3, packMax: 0, score: 10, desc: "带出洞口得 10 分" },
+  coin: { name: "古币", weight: 0.1, slots: 1, stack: 10, packMax: 0, score: 5, desc: "带出洞口每枚得 5 分" },
+  fossil: { name: "化石", weight: 1.5, slots: 1, stack: 1, packMax: 0, score: 30, desc: "溶洞特产，沉，带出洞口得 30 分" },
+  pearl: { name: "冰珠", weight: 0.6, slots: 1, stack: 2, packMax: 0, score: 25, desc: "冰窟特产，带出洞口得 25 分" },
+  opal: { name: "火欧泊", weight: 1, slots: 1, stack: 2, packMax: 0, score: 30, desc: "热泉特产，带出洞口得 30 分" },
   relic: { name: "遗物", weight: 3, slots: 1, stack: 1, packMax: 0, score: 60, desc: "此行的目标，带出洞口得 60 分" },
 };
+
+/** 能换分的战利品。 */
+export const LOOT_IDS = ITEM_IDS.filter((id) => ["crystal", "coin", "fossil", "pearl", "opal", "relic"].includes(id));
 
 export type Bag = Record<ItemId, number>;
 

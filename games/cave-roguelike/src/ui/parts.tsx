@@ -34,14 +34,16 @@ export function BagGrid({ bag, selected, onSelect }: { bag: Bag; selected?: Item
   return (
     <div className="bag-grid">
       {cells.map((cell, i) => {
-        const item = cell.items[0];
+        const kinds = [...new Set(cell.items)];
+        // 水袋和空水袋可能同格，重复点击轮流选中。
+        const next = kinds[(kinds.indexOf(selected!) + 1) % kinds.length];
         return (
           <button
             key={i}
             className={`cell${cell.slots > 1 ? " wide" : ""}${cell.items.includes(selected!) ? " on" : ""}`}
-            title={`${ITEMS[item].name}：${ITEMS[item].desc}`}
-            aria-label={`${ITEMS[item].name} ×${cell.items.length}`}
-            onClick={() => onSelect(item)}
+            title={kinds.map((id) => `${ITEMS[id].name}：${ITEMS[id].desc}`).join("\n")}
+            aria-label={kinds.map((id) => `${ITEMS[id].name} ×${cell.items.filter((i) => i === id).length}`).join("、")}
+            onClick={() => onSelect(next)}
           >
             {cell.items.map((id, n) => (
               <ItemIcon key={n} item={id} />

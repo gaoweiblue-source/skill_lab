@@ -1,14 +1,22 @@
-import { at, CELLS, DIRS, flood, inMap, MAP_H, MAP_W, xOf, yOf } from "../core/grid";
+import { at, CELLS, DIRS, distance, flood, inMap, MAP_H, MAP_W, pathTo, xOf, yOf } from "../core/grid";
 import type { Rng } from "../core/rng";
-import type { Floor, Tile } from "../core/types";
-import { LAYERS, layerTemp, type CaveId } from "../data/caves";
+import type { Beast, Floor, Hazard, Pile, Site, Tile } from "../core/types";
+import { CAVES, LAYERS, layerTemp, type CaveId } from "../data/caves";
+import { HAZARDS, VENT_CYCLE } from "../data/dangers";
+import type { ItemId } from "../data/items";
+import { SUPPLIES, type SiteKind } from "../data/sites";
 
 const OPEN_CHANCE = 0.55;
 const SMOOTH_PASSES = 4;
 const MIN_OPEN = CELLS * 0.3;
 const GOAL_MIN = 25;
 const GOAL_MAX = 45;
-const SPRING_USES = 3;
+const TRIES = 60;
+const ON_PATH = 0.65;
+/** 相邻两处危险的最小间隔，保证不会连着踩。 */
+export const HAZARD_GAP = 5;
+const SECOND_SITE = 0.4;
+const LOOSE_SUPPLY = 0.5;
 const TEMP_NOISE = 4;
 const NOISE_CELL = 8;
 
@@ -59,6 +67,18 @@ function temperatureField(rng: Rng, center: number): number[] {
   });
 }
 
+function siteLoot(rng: Rng, kind: SiteKind, gem: ItemId): Site["loot"] {
+  if (kind === "pack") {
+    return [
+      { item: rng.pick(SUPPLIES), count: 1 },
+      { item: rng.pick(SUPPLIES), count: 1 },
+      { item: "coin", count: rng.int(1, 3) },
+    ];
+  }
+  if (kind === "lake") return [{ item: gem, count: 1 }, { item: "crystal", count: rng.int(1, 2) }];
+  return [];
+}
+
 export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
   for (;;) {
     const region = largestRegion(carve(rng));
@@ -75,12 +95,61 @@ export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
     if (!goals.length) continue;
     const goal = rng.pick(goals);
 
-    const free = region.filter((p) => p !== up && p !== goal);
-    const take = () => free.splice(rng.int(0, free.length - 1), 1)[0];
-    const springs = Array.from({ length: rng.int(1, 2) }, () => ({ pos: take(), left: SPRING_USES }));
-    const piles: Floor["piles"] = Array.from({ length: rng.int(2, 4) }, () => ({ pos: take(), item: "crystal", count: 1 }));
-
+    const def = CAVES[cave];
     const last = layer === LAYERS;
+    const occupied = new Set([up, goal]);
+    const free = region.filter((p) => p !== up && p !== goal);
+    /** 随机取一个满足条件的空格；试几次都没有就放弃。 */
+    const take = (ok: (p: number) => boolean = () => true): number | null => {
+      for (let i = 0; i < TRIES; i++) {
+        const p = rng.pick(free);
+        if (occupied.has(p) || !ok(p)) continue;
+        occupied.add(p);
+        return p;
+      }
+      return null;
+    };
+    const clearOf = (p: number, others: number[], gap: number) => others.every((o) => distance(p, o) >= gap);
+    const between = ([min, max]: readonly [number, number]) => rng.int(min, max);
+
+    const springs = Array.from({ length: between(def.springs) }, () => ({ pos: take()!, left: def.springUses }));
+
+    // 危险地形：多半压在去目标的路上，彼此至少隔 5 格，出入口附近不放。
+    const path = pathTo(flood(up, (p) => open.has(p)), goal);
+    const hazards: Hazard[] = [];
+    for (const kind of def.hazards) {
+      for (let i = 0; i < TRIES; i++) {
+        const center = rng.next() < ON_PATH ? rng.pick(path) : rng.pick(region);
+        const size = between(HAZARDS[kind].size);
+        const cells = flood(center, (p) => open.has(p)).order.slice(0, size);
+        const placed = hazards.flatMap((h) => h.cells);
+        if (cells.some((p) => occupied.has(p) || !clearOf(p, [up, goal], 3) || !clearOf(p, placed, HAZARD_GAP))) continue;
+        cells.forEach((p) => occupied.add(p));
+        hazards.push({ kind, cells, spent: false, offset: rng.int(0, VENT_CYCLE - 1) });
+        break;
+      }
+    }
+
+    const danger = hazards.flatMap((h) => h.cells);
+    const beasts: Beast[] = [];
+    const piles: Pile[] = [];
+    for (const kind of def.beasts) {
+      const home = take((p) => clearOf(p, [up, goal], 6) && clearOf(p, danger, HAZARD_GAP) && clearOf(p, beasts.map((b) => b.home), 8));
+      if (home === null) continue;
+      beasts.push({ kind, pos: home, home, mood: "calm", timer: 0, spotted: false });
+      // 穴居兽守着本洞特产。
+      const nest = kind === "crawler" ? take((p) => distance(p, home) < 2) : null;
+      if (nest !== null) piles.push({ pos: nest, item: def.gem, count: 1 });
+    }
+
+    const kinds = [...def.sites];
+    const sites = Array.from({ length: rng.next() < SECOND_SITE ? 2 : 1 }, (): Site => {
+      const [kind] = kinds.splice(rng.int(0, kinds.length - 1), 1);
+      return { kind, pos: take((p) => clearOf(p, [up], 4))!, done: [], loot: siteLoot(rng, kind, def.gem) };
+    }).filter((site) => site.pos !== null);
+
+    for (let i = rng.int(2, 4); i > 0; i--) piles.push({ pos: take()!, item: "crystal", count: 1 });
+    if (rng.next() < LOOSE_SUPPLY) piles.push({ pos: take()!, item: rng.pick(SUPPLIES), count: 1 });
     if (last) piles.push({ pos: goal, item: "relic", count: 1 });
 
     const tiles: Tile[] = Array.from({ length: CELLS }, (_, p) => (open.has(p) ? "." : "#"));
@@ -97,6 +166,9 @@ export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
       springs,
       piles,
       fires: [],
+      hazards,
+      beasts,
+      sites,
     };
   }
 }

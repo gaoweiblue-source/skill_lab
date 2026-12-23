@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newGame, step } from "../src/core/game";
 import type { GameState } from "../src/core/types";
-import { STANDARD_PACK } from "../src/data/items";
-import { finishRun, loadProfile, loadRun, saveRun, type Store } from "../src/save/save";
+import { makeBag, STANDARD_PACK } from "../src/data/items";
+import { claim, finishRun, loadPrep, loadProfile, loadRun, owns, savePrep, saveRun, type Store } from "../src/save/save";
 import { play } from "../tools/bot";
 
 function memory(): Store & { data: Map<string, string> } {
@@ -18,6 +18,48 @@ function memory(): Store & { data: Map<string, string> } {
 const RUN_KEY = "cave-roguelike/run";
 
 describe("存档", () => {
+  it("第 1 版存档能接着玩：旧层保持原样，新层有新内容", () => {
+    const s = newGame(7, "limestone", STANDARD_PACK, "old");
+    const { floors, bag } = s;
+    const without = (value: object, ...keys: string[]) => Object.fromEntries(Object.entries(value).filter(([k]) => !keys.includes(k)));
+    const old = {
+      ...without({ ...s, steps: 12 }, "phantoms", "turns"),
+      bag: without(bag, "coin", "fossil", "pearl", "opal"),
+      floors: floors.map((f) => without(f, "hazards", "beasts", "sites")),
+    };
+    const store = memory();
+    store.setItem(RUN_KEY, JSON.stringify({ version: 1, value: old }));
+    store.setItem("cave-roguelike/profile", JSON.stringify({ version: 1, value: { runs: 3, escapes: 2, relics: 1, best: 60, lastRunId: "x" } }));
+
+    const { run, broken } = loadRun(store);
+    expect(broken).toBe(false);
+    expect(run).toMatchObject({ id: "old", turns: 12, phantoms: [], bag });
+    expect(run!.floors[0]).toMatchObject({ tiles: floors[0].tiles, hazards: [], beasts: [], sites: [] });
+    const below = step({ ...run!, pos: run!.floors[0].down! }, { type: "interact" }).state;
+    expect(below.floors[1].hazards.length).toBeGreaterThan(0);
+    expect(loadProfile(store)).toMatchObject({ runs: 3, best: 60 });
+  });
+
+  it("记住上次的洞窟和背包；内容不合法就退回标准包", () => {
+    const store = memory();
+    expect(loadPrep(store)).toEqual({ cave: "limestone", pack: STANDARD_PACK });
+    const pack = makeBag({ water: 6, lamp: 1 });
+    savePrep(store, { cave: "hot", pack });
+    expect(loadPrep(store)).toEqual({ cave: "hot", pack });
+    savePrep(store, { cave: "hot", pack: { ...pack, water: 99 } });
+    expect(loadPrep(store)).toEqual({ cave: "hot", pack: STANDARD_PACK });
+    store.setItem("cave-roguelike/prep", "{oops");
+    expect(loadPrep(store).cave).toBe("limestone");
+  });
+
+  it("同一时间只有一个标签页拥有存档", () => {
+    const store = memory();
+    expect(owns(store, "a")).toBe(true);
+    claim(store, "a");
+    claim(store, "b");
+    expect([owns(store, "a"), owns(store, "b")]).toEqual([false, true]);
+  });
+
   it("中途每一步都存取一次，结局与不中断完全一致", () => {
     const { state, actions } = play(11, "ice", { ...STANDARD_PACK, cloak: 1, water: 3 });
     const store = memory();

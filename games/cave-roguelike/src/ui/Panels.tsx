@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { bagScore, bagSlots, bagWeight } from "../core/bag";
+import { bagCells, bagScore, bagSlots, bagWeight } from "../core/bag";
 import { campDelta, canBurn, canCamp, canPitch, USABLE } from "../core/game";
+import { beastTooClose } from "../core/dangers";
+import { canAfford, optionsLeft, siteHere } from "../core/sites";
 import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
-import { ITEMS, type ItemId } from "../data/items";
+import { ITEMS, LOOT_IDS, type ItemId } from "../data/items";
+import { SITES } from "../data/sites";
 import { HelpText } from "./HelpText";
-import { CAUSE_TEXT, STAT_NAMES } from "./messages";
+import { CAUSE_TEXT, effectText, STAT_NAMES } from "./messages";
 import { BagGrid, Dialog, ItemIcon, Meter, StatIcon } from "./parts";
 import { useGame } from "./store";
 
@@ -14,6 +17,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
   const act = useGame((s) => s.act);
   const [picked, setPicked] = useState<ItemId | null>(null);
   const item = picked && run.bag[picked] > 0 ? picked : null;
+  const mate = item && bagCells(run.bag).find((c) => c.items.includes(item) && c.items.some((i) => i !== item))?.items.find((i) => i !== item);
   const uses = item === "tent" ? run.tentUses : item === "tinder" ? run.tinderUses : null;
   return (
     <Dialog title="背包" onClose={close}>
@@ -31,7 +35,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
                   {ITEMS[item].weight}kg{uses !== null && `，还能用 ${uses} 次`}
                 </em>
               </b>
-              <small>{ITEMS[item].desc}</small>
+              <small>{mate ? `再点一下这格，换成${ITEMS[mate].name}` : ITEMS[item].desc}</small>
             </div>
             <div className="row">
               {USABLE[item] && (
@@ -48,7 +52,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
           <p className="dim">点一格查看、使用或丢下。超过 12 kg 后，背得越重力量掉得越快。</p>
         )}
       </div>
-      {!canCamp(run) && <p className="dim">出入口和水源处不能丢东西。</p>}
+      {!canCamp(run) && <p className="dim">这里不能丢东西，换一块空地。</p>}
     </Dialog>
   );
 }
@@ -60,7 +64,8 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
   const delta = campDelta(run, { tent, fire });
   const after = (k: (typeof STATS)[number]) => Math.min(BALANCE.statMax, run.stats[k] + delta[k]);
   const deadly = STATS.some((k) => after(k) <= 0);
-  const spot = canCamp(run);
+  const chased = beastTooClose(run);
+  const spot = canCamp(run) && !chased;
   return (
     <Dialog title="扎营" onClose={close}>
       <div className="row choices">
@@ -83,7 +88,7 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
         ))}
       </ul>
       <p className={spot && !deadly ? "dim" : "bad"}>
-        {!spot ? "出入口和水源处不能扎营，换个地方。" : deadly ? "这样休息会要了你的命。" : "休息后，走路消耗的力量也会恢复到最低。"}
+        {chased ? "野兽正在追你，没法休息。先甩掉它，或按 F 举火吓退。" : !spot ? "这里不能扎营，换一块空地。" : deadly ? "这样休息会要了你的命。" : "休息后，走路消耗的力量也会恢复到最低。"}
       </p>
       <div className="row end">
         <button onClick={close}>算了</button>
@@ -97,6 +102,54 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
           }}
         >
           休息
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function SitePanel({ run, close }: { run: GameState; close: () => void }) {
+  const act = useGame((s) => s.act);
+  const site = siteHere(run);
+  if (!site) return null;
+  const { name, text, exclusive } = SITES[site.kind];
+  const options = optionsLeft(site);
+  return (
+    <Dialog title={name} onClose={close}>
+      <p>{text}</p>
+      <div className="stack">
+        {options.map((o, i) => (
+          <button
+            key={o.id}
+            className="option"
+            autoFocus={i === 0}
+            disabled={!canAfford(run, o)}
+            onClick={() => {
+              act({ type: "choose", option: o.id });
+              close();
+            }}
+          >
+            <b>{o.label}</b>
+            <span>{o.desc}</span>
+            <em>{canAfford(run, o) ? (o.effect.water === 100 ? "水 全满" : effectText(o.effect)) : "撑不住"}</em>
+          </button>
+        ))}
+        <button onClick={close}>先不动</button>
+      </div>
+      {exclusive && options.length > 1 && <p className="dim">只能选一样。</p>}
+    </Dialog>
+  );
+}
+
+function AwayPanel() {
+  const { resume, toTitle } = useGame();
+  return (
+    <Dialog title="已在另一个标签页继续">
+      <p>这次探险正在另一个标签页里进行，这里先暂停，免得互相覆盖进度。</p>
+      <div className="row end">
+        <button onClick={toTitle}>回到标题</button>
+        <button className="primary" autoFocus onClick={resume}>
+          在这里继续
         </button>
       </div>
     </Dialog>
@@ -159,7 +212,13 @@ function EndPanel({ run }: { run: GameState }) {
           <dd>{escaped ? score : profile.best}</dd>
           <dt>{escaped ? "带出" : "丢失"}</dt>
           <dd>
-            <ItemIcon item="relic" /> ×{run.bag.relic}　<ItemIcon item="crystal" /> ×{run.bag.crystal}
+            {LOOT_IDS.some((id) => run.bag[id])
+              ? LOOT_IDS.filter((id) => run.bag[id]).map((id) => (
+                  <span key={id} className="loot" title={ITEMS[id].name}>
+                    <ItemIcon item={id} /> ×{run.bag[id]}
+                  </span>
+                ))
+              : "没有战利品"}
           </dd>
           <dt>行程</dt>
           <dd>
@@ -182,14 +241,17 @@ function EndPanel({ run }: { run: GameState }) {
 }
 
 export function Panels({ run }: { run: GameState }) {
-  const { panel, setPanel } = useGame();
+  const { panel, setPanel, away } = useGame();
   const close = () => setPanel(null);
   if (run.status !== "exploring") return <EndPanel run={run} />;
+  if (away) return <AwayPanel />;
   switch (panel) {
     case "bag":
       return <BagPanel run={run} close={close} />;
     case "camp":
       return <CampPanel run={run} close={close} />;
+    case "site":
+      return <SitePanel run={run} close={close} />;
     case "leave":
       return <LeavePanel close={close} />;
     case "menu":
