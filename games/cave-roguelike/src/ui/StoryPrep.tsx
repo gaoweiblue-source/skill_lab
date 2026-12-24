@@ -20,7 +20,7 @@ export function StoryPrep() {
   const lost = story.lost?.chapter === chapter ? story.lost : null;
   const standard = trimPack(story, STANDARD_PACK);
   const change = (item: ItemId, delta: number) => setPack(withItem(pack, item, delta));
-  const temps = layers.map((l) => `${l.temp}°C`).join("、");
+  const temps = [...new Set([Math.min(...layers.map((l) => l.temp)), Math.max(...layers.map((l) => l.temp))])].join(" 到 ");
   return (
     <main className="screen prep">
       <section className="panel col-cave">
@@ -38,14 +38,16 @@ export function StoryPrep() {
         })}
         <p>{story.cleared.includes(chapter) ? "目标已经完成，可以回去捡东西。" : `${aim}。`}</p>
         <p className="dim">
-          {advice}气温 {temps}。
+          {advice}气温 {temps}°C。
         </p>
         {lost && (
           <p className="bad">
             掉的包在第 {lost.layer} 层：{listItems(lost.items)}
           </p>
         )}
-        <h2>预计能走</h2>
+        <h2>
+          预计能走 <span className="dim">来回约 {steps} 步</span>
+        </h2>
         <ul className="range">
           {STATS.map((k) => (
             <li key={k} className={range[k] < steps ? "bad" : ""}>
@@ -55,7 +57,6 @@ export function StoryPrep() {
             </li>
           ))}
         </ul>
-        <p className="dim">第一次来回约 {steps} 步，不够就扎营补。</p>
       </section>
 
       <section className="panel col-store">

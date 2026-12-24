@@ -63,7 +63,7 @@ const TOUCH = { camp: "扎营", bag: "背包", wait: "等一下", flare: "举火
 
 export const touch = (page: Page): Hands => {
   const acts = page.getByRole("navigation", { name: "操作" });
-  const tap = (name: string) => acts.getByRole("button", { name }).tap();
+  const tap = (name: string) => acts.locator("button:not(.prompt)").and(page.getByRole("button", { name })).tap();
   return {
     press: (target) => target.tap(),
     move: (dx, dy) => page.getByRole("button", { name: PAD[`${dx},${dy}`] }).tap(),

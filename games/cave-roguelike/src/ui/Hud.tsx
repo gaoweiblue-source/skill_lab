@@ -134,7 +134,7 @@ function WideHud({ run }: { run: GameState }) {
       <section className="panel info">
         <div className="line">
           <b>
-            {placeOf(run)} {run.layer}/{depthOf(run)} 层
+            {placeOf(run)} {run.layer}/{depthOf(run)}{!run.story && " 层"}
           </b>
           <Temp run={run} />
         </div>
@@ -221,7 +221,7 @@ function CompactHud({ run }: { run: GameState }) {
       <section className="panel map">
         <MiniMap run={run} onPick={walkTo} />
         <b>
-          {placeOf(run)} {run.layer}/{depthOf(run)} 层
+          {placeOf(run)} {run.layer}/{depthOf(run)}{!run.story && " 层"}
         </b>
       </section>
       <p className="line info">

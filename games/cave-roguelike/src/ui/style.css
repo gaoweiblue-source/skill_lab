@@ -285,6 +285,10 @@ input::placeholder {
   flex-direction: column;
   gap: calc(4 * var(--u));
 }
+[data-layout="wide"] .col-cave {
+  overflow-y: auto;
+  scrollbar-color: var(--line) var(--ink);
+}
 .col-cave {
   width: calc(152 * var(--u));
 }
