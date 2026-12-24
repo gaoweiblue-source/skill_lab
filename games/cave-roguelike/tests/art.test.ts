@@ -7,6 +7,7 @@ import { CAVE_IDS, type CaveId } from "../src/data/caves";
 import { VENT_ERUPTS, VENT_WARNING, type HazardKind } from "../src/data/dangers";
 import { STANDARD_PACK } from "../src/data/items";
 import { paintHazard } from "../src/render/hazards";
+import * as gear from "../src/render/gear-art";
 import * as icons from "../src/render/icons";
 import { CAVE_COLORS, COLORS, ink, LIGHT, LUMA, SHADOWS } from "../src/render/palette";
 import { Frame, type Art } from "../src/render/raster";
@@ -42,6 +43,43 @@ it("角色每个朝向都有 2 帧待机和 4 帧行走，都是 16 × 16", () =
     expect(idle[0]).not.toEqual(idle[1]);
     expect(new Set([walk[0], walk[1], walk[2]].map((a) => a.join())).size).toBe(3);
   }
+});
+
+describe("地图上的装备外观", () => {
+  const FACINGS = ["up", "down", "left", "right"] as const;
+  const GROUPS: gear.Look[][] = [
+    [{}, { head: "hat" }, { head: "lampHelm" }],
+    [{}, { cloak: "cloak" }, { cloak: "mantle" }],
+    [{}, { back: "strap" }, { back: "rig" }, { back: "frame" }],
+    [{}, { staff: "staff" }, { staff: "ironStaff" }],
+  ];
+  const render = (look: gear.Look, facing: (typeof FACINGS)[number]) => {
+    const frame = new Frame(16, 16);
+    frame.draw(sprites.HERO_ART[facing].idle[0]!, 0, 0);
+    for (const layer of gear.gearLayers(look, facing)) frame.draw(layer, 0, 0);
+    return frame.px;
+  };
+  const changed = (a: Uint8Array, b: Uint8Array) => a.filter((color, i) => color !== b[i]).length;
+
+  it.each(FACINGS)("朝 %s 时头盔、斗篷、背包、手杖换哪种都认得出", (facing) => {
+    for (const group of GROUPS) {
+      const frames = group.map((look) => render(look, facing));
+      for (const [i, a] of frames.entries()) for (const [j, b] of frames.entries()) if (j > i) expect(changed(a, b), `${JSON.stringify(group[i])} 和 ${JSON.stringify(group[j])}`).toBeGreaterThanOrEqual(6);
+    }
+    expect(changed(render({ head: "lampHelm", hookLit: true }, facing), render({ head: "lampHelm" }, facing))).toBeGreaterThanOrEqual(2);
+  });
+
+  it("叠上去的图是 16 像素宽，只用调色板里的颜色", () => {
+    for (const facing of FACINGS) {
+      for (const look of GROUPS.flat()) for (const layer of gear.gearLayers(look, facing)) for (const row of layer) expect(row).toHaveLength(16);
+      for (const look of GROUPS.flat()) expect(() => render(look, facing)).not.toThrow();
+    }
+  });
+
+  it("什么都没穿时还是原来的小人", () => {
+    expect(gear.gearLayers(gear.lookOf({}, true), "down")).toEqual([]);
+    expect(gear.gearLayers(gear.lookOf({ left: "lamp", top: "linen", shoes: "boots" }, true), "down")).toEqual([]);
+  });
 });
 
 it("界面样式也只用这 32 色", () => {

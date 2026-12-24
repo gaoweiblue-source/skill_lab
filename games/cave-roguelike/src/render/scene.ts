@@ -14,6 +14,7 @@ import { flickerAt, lightMap, shade, type LightMap } from "./light";
 import { hash } from "./noise";
 import { DARKER, ink, LIGHT, VOID, WHITE } from "./palette";
 import { Frame } from "./raster";
+import { gearLayers, lookOf } from "./gear-art";
 import { BAT_ART, BAT_SPOTS, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, LUDA_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
 import { SPOT_ART, TAKEN_ART } from "./story-art";
 import { paintTerrain, TILE } from "./terrain";
@@ -195,13 +196,19 @@ export class Scene {
     const pose = walking ? walk[(this.strides % 2) * 2 + (t < 0.55 ? 0 : 1)] : idle[breath];
     // 受伤时闪两下白，和飘字、日志一起出现。
     const swap = hurtFor < HURT_MS && Math.floor(hurtFor / 70) % 2 === 0 ? WHITE : night;
+    const worn = state.story?.worn;
+    const layers = worn ? gearLayers(lookOf(worn, lampLit(state)), this.facing) : [];
+    // 走路时一步起一步伏，吸气时头肩低 1 像素，叠上去的装备跟着动。
+    const bob = walking ? (t < 0.55 ? 0 : -1) : breath;
     const lantern = () => {
-      if (!hasLamp(state.bag, state.story?.worn)) return;
+      // 挂在灯钩上的灯画在头盔上，手里不再提一盏。
+      if (!hasLamp(state.bag, worn && { ...worn, hook: undefined })) return;
       const [dx, dy] = LANTERN_AT[this.facing];
       frame.draw(lampLit(state) ? LANTERN_ART.on : LANTERN_ART.off, x + dx, y + dy + (walking ? 0 : breath), false, swap);
     };
     if (this.facing === "up") lantern();
     frame.draw(pose, x, y, false, swap);
+    for (const layer of layers) frame.draw(layer, x, y + bob, false, swap);
     if (this.facing !== "up") lantern();
   }
 }
