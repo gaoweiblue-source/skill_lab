@@ -196,7 +196,7 @@ export class Scene {
     // 受伤时闪两下白，和飘字、日志一起出现。
     const swap = hurtFor < HURT_MS && Math.floor(hurtFor / 70) % 2 === 0 ? WHITE : night;
     const lantern = () => {
-      if (!hasLamp(state.bag)) return;
+      if (!hasLamp(state.bag, state.story?.worn)) return;
       const [dx, dy] = LANTERN_AT[this.facing];
       frame.draw(lampLit(state) ? LANTERN_ART.on : LANTERN_ART.off, x + dx, y + dy + (walking ? 0 : breath), false, swap);
     };

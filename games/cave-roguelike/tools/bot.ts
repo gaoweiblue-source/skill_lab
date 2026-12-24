@@ -1,4 +1,5 @@
-import { bagWeight, fits, withItem } from "../src/core/bag";
+import { bagWeight, withItem } from "../src/core/bag";
+import { fitsIn } from "../src/core/equip";
 import { beastTooClose, canFlare, hazardAt, ventPhase, walkCost } from "../src/core/dangers";
 import { canBurn, canCamp, canPitch, canUnroll, floorOf, interactionAt, newGame, oilLeft, step } from "../src/core/game";
 import { DIRS, distance, flood, inMap, at, pathTo, route, xOf, yOf, type Flood } from "../src/core/grid";
@@ -106,7 +107,7 @@ export function decide(s: GameState, opts: BotOptions = {}): Action {
   const site = near(floor.sites.filter((o) => wish(s, o, opts)).map((o) => o.pos));
   if (site !== undefined) return toward(site);
   const wanted = (item: ItemId) => (opts.loot && item !== "relic" && LOOT_IDS.includes(item) && bagWeight(bag) < 17) || useful(item);
-  const pile = near(floor.piles.filter((p) => wanted(p.item) && fits(withItem(bag, p.item, 1))).map((p) => p.pos));
+  const pile = near(floor.piles.filter((p) => wanted(p.item) && fitsIn(s, withItem(bag, p.item, 1))).map((p) => p.pos));
   if (pile !== undefined) return toward(pile);
 
   const goal = opts.goal ? opts.goal(s) : bag.relic > 0 ? floor.up : (floor.down ?? floor.piles.find((p) => p.item === "relic")?.pos ?? floor.up);

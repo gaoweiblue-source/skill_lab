@@ -19,7 +19,7 @@ const MOVES: Record<string, [number, number]> = {
   KeyD: [1, 0],
 };
 
-const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", KeyJ: "codex", Escape: "menu" };
+const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", KeyJ: "codex", KeyV: "gear", Escape: "menu" };
 const USE_KEYS: Record<string, ItemId> = { Digit1: "ration", Digit2: "water", Digit3: "herb", Digit4: "tea", Digit5: "jerky", Digit6: "salve", Digit7: "soup", Digit8: "stew", Digit9: "coldWater", Digit0: "clearTea", KeyT: "smoke", KeyG: "incense" };
 
 const STORY_ONLY: readonly ItemId[] = ["salve", "soup", "stew", "coldWater", "clearTea", "smoke", "incense"];
@@ -45,7 +45,7 @@ function useKeyboard() {
       }
       if (e.repeat) return;
       const nextPanel = PANEL_KEYS[e.code];
-      if (nextPanel && !(nextPanel === "codex" && run.story)) {
+      if (nextPanel && !(nextPanel === (run.story ? "codex" : "gear"))) {
         e.preventDefault();
         setPanel(nextPanel);
       } else if (e.code === "KeyE" || e.code === "Space" || e.code === "Enter") {

@@ -1,12 +1,17 @@
-import { bagSlots, bagWeight, fits, withItem } from "../core/bag";
+import { useState } from "react";
+import { bagSlots, bagWeight, carried, withItem, wornCount } from "../core/bag";
+import { trimWorn } from "../core/equip";
 import { estimateFor } from "../core/estimate";
-import { canTake, isOpen, supplyOf, trimPack } from "../core/journey";
+import { isOpen, repack, supplyOf, trimPack } from "../core/journey";
+import { HANDS } from "../data/equipment";
 import { rulesFor } from "../core/rules";
 import { STATS } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, STANDARD_PACK, type ItemId } from "../data/items";
 import { kindOf, type Kind } from "../data/recipes";
 import { CHAPTER_IDS, CHAPTERS } from "../data/story";
+import { Wearing } from "./Equip";
+import { HubEquip } from "./HubEquip";
 import { listItems, STAT_NAMES } from "./messages";
 import { BagGrid, describeItem, ItemIcon, Meter, StatIcon } from "./parts";
 import { useGame } from "./store";
@@ -19,11 +24,14 @@ export function StoryPrep() {
   const { story, chapter, pack, setChapter, setPack } = useStory();
   const { startTrip, toHub } = useGame();
   const { layers, aim, advice, steps } = CHAPTERS[chapter];
-  const range = estimateFor(layers, pack, rulesFor(story.attrs, pack));
+  const [gear, setGear] = useState(false);
+  const worn = trimWorn(story.worn, pack);
+  const range = estimateFor(layers, pack, rulesFor(story.attrs, pack, worn), worn);
   const goods = SHELVES.flatMap((kind) => ALL_ITEM_IDS.filter((id) => kindOf(id) === kind && supplyOf(story, id) > 0));
   const lost = story.lost?.chapter === chapter ? story.lost : null;
   const standard = trimPack(story, STANDARD_PACK);
   const change = (item: ItemId, delta: number) => setPack(withItem(pack, item, delta));
+  const takes = (next: typeof pack) => !!repack({ ...story, pack }, pack, next);
   const temps = [...new Set([Math.min(...layers.map((l) => l.temp)), Math.max(...layers.map((l) => l.temp))])].join(" 到 ");
   return (
     <main className="screen prep story-prep">
@@ -73,6 +81,7 @@ export function StoryPrep() {
                 <b>
                   {ITEMS[id].name} <em>{ITEMS[id].weight}kg</em>
                   {story.stash[id] ? <em>有 {story.stash[id]} 件</em> : null}
+                  {wornCount(worn, id) > 0 && <em className="good">{HANDS.some((hand) => worn[hand] === id) ? "拿着" : "穿着"}</em>}
                 </b>
                 <small>{describeItem(id, true)}</small>
               </div>
@@ -80,7 +89,7 @@ export function StoryPrep() {
                 −
               </button>
               <output>{pack[id]}</output>
-              <button aria-label={`多带${ITEMS[id].name}`} disabled={!canTake(story, withItem(pack, id, 1))} onClick={() => change(id, 1)}>
+              <button aria-label={`多带${ITEMS[id].name}`} disabled={!takes(withItem(pack, id, 1))} onClick={() => change(id, 1)}>
                 +
               </button>
             </li>
@@ -90,12 +99,13 @@ export function StoryPrep() {
 
       <section className="panel col-bag">
         <h2>背包</h2>
-        <BagGrid story bag={pack} onSelect={(id) => change(id, -1)} />
-        <Meter label="负重" value={bagWeight(pack)} max={BALANCE.maxWeight} unit="kg" />
-        <Meter label="格子" value={bagSlots(pack)} max={BALANCE.maxSlots} unit="格" />
+        <Wearing worn={worn} onOpen={() => setGear(true)} />
+        <BagGrid story bag={carried(pack, worn)} onSelect={(id) => change(id, -1)} />
+        <Meter label="负重" value={bagWeight(pack, worn)} max={BALANCE.maxWeight} unit="kg" />
+        <Meter label="格子" value={bagSlots(pack, worn)} max={BALANCE.maxSlots} unit="格" />
         <p className="dim">点格子可放回。留一两格，路上捡的东西能拼成新的。</p>
         <div className="row">
-          <button disabled={!fits(standard)} onClick={() => setPack(standard)}>
+          <button disabled={!takes(standard)} onClick={() => setPack(standard)}>
             标准包
           </button>
           <button onClick={() => setPack(emptyBag())}>清空</button>
@@ -109,6 +119,7 @@ export function StoryPrep() {
           </div>
         </div>
       </section>
+      {gear && <HubEquip onClose={() => setGear(false)} />}
     </main>
   );
 }

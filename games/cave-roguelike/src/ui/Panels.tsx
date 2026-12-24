@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { bagCells, bagScore, bagSlots, bagWeight } from "../core/bag";
+import { bagCells, bagScore, bagSlots, bagWeight, carried } from "../core/bag";
+import { equip } from "../core/equip";
 import { campDelta, canBurn, fuelOf, canCamp, canPitch, canUnroll } from "../core/game";
 import { canUse } from "../core/use";
 import { beastTooClose } from "../core/dangers";
@@ -12,6 +13,7 @@ import { isPlot } from "../data/recipes";
 import { SITES } from "../data/sites";
 import { formatSeed } from "../core/seed";
 import { Codex } from "./Codex";
+import { Equip, Wearing } from "./Equip";
 import { EmberBar, UnlockBanner } from "./Embers";
 import { press } from "./layout";
 import { copyText } from "./seed";
@@ -26,21 +28,24 @@ import { useGame } from "./store";
 function BagPanel({ run, close }: { run: GameState; close: () => void }) {
   const { act, setPanel } = useGame();
   const [picked, setPicked] = useState<ItemId | null>(null);
-  const item = picked && run.bag[picked] > 0 ? picked : null;
-  const mate = item && bagCells(run.bag).find((c) => c.items.includes(item) && c.items.some((i) => i !== item))?.items.find((i) => i !== item);
+  const worn = run.story?.worn;
+  const shown = carried(run.bag, worn);
+  const item = picked && shown[picked] > 0 ? picked : null;
+  const mate = item && bagCells(shown).find((c) => c.items.includes(item) && c.items.some((i) => i !== item))?.items.find((i) => i !== item);
   const uses = item === "tent" || item === "warmTent" ? run.tentUses : item === "bedroll" ? run.bedrollUses : item === "tinder" ? run.tinderUses : null;
   return (
     <Dialog title="背包" onClose={close}>
-      <BagGrid story={!!run.story} bag={run.bag} selected={item} onSelect={setPicked} />
-      <Meter label="负重" value={bagWeight(run.bag)} max={BALANCE.maxWeight} unit="kg" />
-      <Meter label="格子" value={bagSlots(run.bag)} max={BALANCE.maxSlots} unit="格" />
+      {worn && <Wearing worn={worn} onOpen={() => setPanel("gear")} />}
+      <BagGrid story={!!run.story} bag={shown} selected={item} onSelect={setPicked} />
+      <Meter label="负重" value={bagWeight(run.bag, worn)} max={BALANCE.maxWeight} unit="kg" />
+      <Meter label="格子" value={bagSlots(run.bag, worn)} max={BALANCE.maxSlots} unit="格" />
       <div className="detail">
         {item ? (
           <>
             <ItemIcon item={item} big />
             <div>
               <b>
-                {ITEMS[item].name} ×{run.bag[item]}
+                {ITEMS[item].name} ×{shown[item]}
                 <em>
                   {ITEMS[item].weight}kg{uses !== null && `，还能用 ${uses} 次`}
                 </em>
@@ -65,6 +70,22 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
       {!canCamp(run) && <p className="dim">这里不能丢东西，换一块空地。</p>}
       {run.story && <button onClick={() => setPanel("craft")}>打开拼合台</button>}
     </Dialog>
+  );
+}
+
+function GearPanel({ run, close }: { run: GameState; close: () => void }) {
+  const act = useGame((s) => s.act);
+  const { worn } = run.story!;
+  return (
+    <Equip
+      bag={run.bag}
+      worn={worn}
+      owns={(id) => run.bag[id] > 0}
+      note={canCamp(run) ? undefined : "这里腾不开手，换一块空地再换装备。"}
+      blocked={(slot, item) => (equip(run.bag, worn, slot, item) === "tooHeavy" ? "换下来的背包装不下，先丢点东西。" : null)}
+      onWear={(slot, item) => act({ type: "equip", slot, item })}
+      onClose={close}
+    />
   );
 }
 
@@ -207,7 +228,14 @@ function MenuPanel({ run, close }: { run: GameState; close: () => void }) {
           继续
         </button>
         <button onClick={() => setPanel("help")}>怎么玩</button>
-        {run.story ? <button onClick={() => setPanel("craft")}>拼合台</button> : <button onClick={() => setPanel("codex")}>图鉴</button>}
+        {run.story ? (
+          <>
+            <button onClick={() => setPanel("gear")}>装备</button>
+            <button onClick={() => setPanel("craft")}>拼合台</button>
+          </>
+        ) : (
+          <button onClick={() => setPanel("codex")}>图鉴</button>
+        )}
         <button onClick={() => setPanel("sound")}>声音</button>
         <button onClick={toTitle}>回到标题</button>
       </div>
@@ -309,6 +337,8 @@ export function Panels({ run }: { run: GameState }) {
       return <SitePanel run={run} close={close} />;
     case "leave":
       return run.story ? <StoryLeave run={run} close={close} /> : <LeavePanel close={close} />;
+    case "gear":
+      return <GearPanel run={run} close={close} />;
     case "craft":
       return <CavePanel run={run} close={close} />;
     case "spot":

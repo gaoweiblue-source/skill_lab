@@ -35,18 +35,18 @@ export const nearFire = (floor: Floor, pos: number): boolean =>
 
 export const oilLeft = (s: GameState): number => s.lampFuel + s.bag.oil * rulesOf(s).oilSteps;
 
-export const lampLit = (s: GameState): boolean => s.lampOn && hasLamp(s.bag) && oilLeft(s) > 0;
+export const lampLit = (s: GameState): boolean => s.lampOn && hasLamp(s.bag, s.story?.worn) && oilLeft(s) > 0;
 
 export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s), s.pos);
 
 export function feltTemp(s: GameState, pos = s.pos): number {
   const floor = floorOf(s);
-  return floor.temps[pos] + gearWarmth(s.bag, floor.temps[pos], rulesOf(s).oneCoat) + (nearFire(floor, pos) ? B.fireWarmth : 0);
+  return floor.temps[pos] + gearWarmth(s.bag, floor.temps[pos], rulesOf(s).oneCoat, s.story?.worn) + (nearFire(floor, pos) ? B.fireWarmth : 0);
 }
 
 export const contextOf = (s: GameState): StepContext => ({
   temp: feltTemp(s),
-  load: bagWeight(s.bag),
+  load: bagWeight(s.bag, s.story?.worn),
   sinceRest: s.sinceRest,
   lit: isLit(s),
   layer: s.layer,

@@ -28,6 +28,8 @@ function soundOf(event: GameEvent): SoundId | null {
       return USES[event.item] ?? null;
     case "dropped":
       return "drop";
+    case "equipped":
+      return "pick";
     case "filled":
       return "fill";
     case "drank":

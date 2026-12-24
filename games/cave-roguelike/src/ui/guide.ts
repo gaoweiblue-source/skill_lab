@@ -4,7 +4,7 @@ import { distance } from "../core/grid";
 import type { GameState } from "../core/types";
 import { CHAPTERS } from "../data/story";
 import { RECIPES } from "../data/recipes";
-import { easyWeight } from "../core/rules";
+import { easyWeight, hasLamp } from "../core/rules";
 import { press, useLayout } from "./layout";
 
 interface Tip {
@@ -99,6 +99,13 @@ const TIPS: readonly Tip[] = [
   },
   { id: "story-spot", mode: "story", when: (s) => here(s) === "spot", done: (s) => here(s) !== "spot", text: () => `${atFeet()}看看。看过的都会记进手记，回火塘能重读。` },
   { id: "story-pick", mode: "story", when: (s) => here(s) === "pick", done: (s) => here(s) !== "pick", text: () => `脚下有东西。${atFeet()}捡起来。零碎别急着丢，两样能拼成一样。` },
+  {
+    id: "story-dark",
+    mode: "story",
+    when: (s) => !hasLamp(s.bag, s.story!.worn) && hasLamp(s.bag) && canCamp(s),
+    done: (s) => hasLamp(s.bag, s.story!.worn),
+    text: () => `灯没拿在手上，不会亮。${useLayout.getState().touch ? "点“背包”，再点“换装备”" : "按 V 打开装备"}，换到手里。`,
+  },
   { id: "oil", when: (s) => lampLit(s) && oilLeft(s) <= 60, text: () => "灯油快没了。没有光，精神掉得快三倍，该往回走了。" },
   {
     id: "stats",

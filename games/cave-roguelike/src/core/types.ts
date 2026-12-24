@@ -1,5 +1,6 @@
 import type { CaveId } from "../data/caves";
 import type { BeastKind, HazardKind } from "../data/dangers";
+import type { Slot, Worn } from "../data/equipment";
 import type { Bag, ItemId } from "../data/items";
 import type { RecipeId } from "../data/recipes";
 import type { SiteKind, SiteOptionId } from "../data/sites";
@@ -73,6 +74,8 @@ export interface Trip {
   /** 出发前各层已画的地图。 */
   maps: string[];
   lost: Lost | null;
+  /** 身上穿的、手里拿的。都还算在 bag 里。 */
+  worn: Worn;
 }
 
 export interface Floor {
@@ -137,7 +140,9 @@ export type Action =
   | { type: "camp"; tent: boolean; fire: boolean; bedroll?: boolean; /** 有柴也先烧苔蜡块。 */ brick?: boolean }
   /** 以下只在故事模式里有效。 */
   | { type: "combine"; a: ItemId; b: ItemId }
-  | { type: "visit" };
+  | { type: "visit" }
+  /** item 为 null 是卸下。 */
+  | { type: "equip"; slot: Slot; item: ItemId | null };
 
 export type Reject =
   | "over"
@@ -161,7 +166,8 @@ export type Reject =
   | "noBlend"
   | "needFire"
   | "needTool"
-  | "plotItem";
+  | "plotItem"
+  | "worn";
 
 export type GameEvent =
   | { type: "rejected"; reason: Reject }
@@ -196,7 +202,8 @@ export type GameEvent =
   | { type: "visited"; id: SpotId; learned: RecipeId | null }
   | { type: "recovered"; items: Partial<Bag> }
   | { type: "smoked"; count: number }
-  | { type: "hushed" };
+  | { type: "hushed" }
+  | { type: "equipped"; slot: Slot; item: ItemId | null; old: ItemId | null };
 
 export interface StepResult {
   state: GameState;

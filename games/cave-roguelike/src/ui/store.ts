@@ -22,7 +22,7 @@ import { cuesOf } from "../audio/cues";
 import { playCues } from "./sound";
 import { describe, effectText, type Message } from "./messages";
 
-export type Panel = "bag" | "camp" | "codex" | "craft" | "help" | "leave" | "menu" | "site" | "sound" | "spot" | null;
+export type Panel = "bag" | "camp" | "codex" | "craft" | "gear" | "help" | "leave" | "menu" | "site" | "sound" | "spot" | null;
 
 /** 一局结束后的余火结算。 */
 export interface Reward {

@@ -1,8 +1,9 @@
 import { isPlot } from "../data/recipes";
 import { SPOTS, type SpotDef } from "../data/story";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../data/items";
-import { fits, withItem } from "./bag";
+import { withItem } from "./bag";
 import { recipeOf } from "./craft";
+import { fitsIn, withBag } from "./equip";
 import { applyStats, canCamp, floorOf, nearFire, withFloor } from "./state";
 import type { GameEvent, GameState, Pile, Reject, Spot, Trip } from "./types";
 
@@ -38,24 +39,24 @@ export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
     const piles: Pile[] = [...floorOf(s).piles];
     for (const [item, count] of itemsOf(items)) {
       let left = isPlot(item) && bag[item] ? 0 : count;
-      while (left > 0 && fits(withItem(bag, item, 1))) {
+      while (left > 0 && fitsIn(s, withItem(bag, item, 1))) {
         bag = withItem(bag, item, 1);
         left--;
       }
       if (left) piles.push({ pos: s.pos, item, count: left });
     }
     events.push({ type: "recovered", items });
-    return withFloor(withTrip({ ...s, bag }, { lost: null }), { piles, spots: floorOf(s).spots!.filter((o) => o.id !== "lost") });
+    return withFloor(withTrip(withBag(s, bag), { lost: null }), { piles, spots: floorOf(s).spots!.filter((o) => o.id !== "lost") });
   }
   if (def.gives) {
     events.push({ type: "visited", id: spot.id, learned: null });
-    return { ...s, bag: withItem(s.bag, def.gives, 1) };
+    return withBag(s, withItem(s.bag, def.gives, 1));
   }
   const learned = def.teaches && !story.recipes.includes(def.teaches) ? def.teaches : null;
   events.push({ type: "visited", id: spot.id, learned });
-  const next = withTrip(s, { done: [...story.done, spot.id], recipes: learned ? [...story.recipes, learned] : story.recipes });
   const bag = def.spends ? withItem(s.bag, toolFor(s, def)!, -1) : s.bag;
-  return def.effort ? applyStats({ ...next, bag }, { strength: -def.effort }, events) : { ...next, bag };
+  const next = withTrip(withBag(s, bag), { done: [...story.done, spot.id], recipes: learned ? [...story.recipes, learned] : story.recipes });
+  return def.effort ? applyStats(next, { strength: -def.effort }, events) : next;
 }
 
 /** 把两件东西拼成一件。拼不成就什么都不消耗，也不花回合。 */
@@ -67,9 +68,9 @@ export function combine(s: GameState, a: ItemId, b: ItemId, events: GameEvent[])
   if (!canCamp(s)) return "badSpot";
   if (recipe.hot && !nearFire(floorOf(s), s.pos)) return "needFire";
   const bag = withItem(withItem(withItem(s.bag, a, -1), b, -1), recipe.id, 1);
-  if (!fits(bag)) return "tooHeavy";
+  if (!fitsIn(s, bag)) return "tooHeavy";
   const { recipes } = s.story;
   const first = !recipes.includes(recipe.id);
   events.push({ type: "combined", a, b, item: recipe.id, first });
-  return withTrip({ ...s, bag }, first ? { recipes: [...recipes, recipe.id] } : {});
+  return withTrip(withBag(s, bag), first ? { recipes: [...recipes, recipe.id] } : {});
 }

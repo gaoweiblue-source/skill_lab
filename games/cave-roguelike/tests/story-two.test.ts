@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cuesOf } from "../src/audio/cues";
 import { SOUNDS } from "../src/audio/sounds";
 import { bagSlots, gearWarmth } from "../src/core/bag";
+import { dress } from "../src/core/equip";
 import { at } from "../src/core/grid";
 import { step } from "../src/core/game";
 import { allot, canTake, combineAtHub, currentChapter, depart, hasSplitter, hear, isOpen, nextScene, NEW_STORY, partsOf, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
@@ -15,7 +16,7 @@ import { SCENE_IDS, SCENES } from "../src/data/scenes";
 import { SITES } from "../src/data/sites";
 import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../src/data/story";
 import { ATTR_MAX, GEAR, NO_ATTRS } from "../src/data/story-rules";
-import { loadStory, saveStory, saveTrip, STORY_KEY, STORY_RUN_KEY } from "../src/save/story";
+import { loadStory, saveStory, saveTrip, STORY_KEY, STORY_RUN_KEY, STORY_VERSION } from "../src/save/story";
 import { nextTip } from "../src/ui/guide";
 import { describe as describeEvent } from "../src/ui/messages";
 import { playStory } from "../tools/story-bot";
@@ -24,7 +25,7 @@ import { memory, room, stateIn } from "./helpers";
 
 const inStory = (bag: Partial<Bag>, patch: { floor?: Parameters<typeof room>[0]; run?: Partial<GameState>; chapter?: ChapterId } = {}): GameState => {
   const base = stateIn(room({ spots: [], ...patch.floor }), bag, patch.run);
-  return { ...base, story: { chapter: patch.chapter ?? "ice", attrs: NO_ATTRS, taken: {}, recipes: [], done: [], maps: [], lost: null } };
+  return { ...base, story: { chapter: patch.chapter ?? "ice", attrs: NO_ATTRS, taken: {}, recipes: [], done: [], maps: [], lost: null, worn: dress(base.bag) } };
 };
 const crawler = (pos: number, mood: Beast["mood"] = "calm"): Beast => ({ kind: "crawler", pos, home: pos, mood, timer: 0, spotted: true });
 const HERE = at(5, 5);
@@ -288,12 +289,12 @@ describe("从第一版升级", () => {
     expect(story.choices).toEqual({});
   });
 
-  it("第一版的存档写回去就是第二版，再读一遍不变", () => {
+  it("第一版的存档写回去就是现在这一版，再读一遍不变", () => {
     for (const name of readdirSync(new URL("./fixtures/saves/", import.meta.url)).filter((n) => n.startsWith("story-v1"))) {
       const { store, story, run } = load(name);
       saveStory(store, story);
       if (run) saveTrip(store, run);
-      for (const key of [STORY_KEY, ...(run ? [STORY_RUN_KEY] : [])]) expect(JSON.parse(store.data.get(key)!).version).toBe(2);
+      for (const key of [STORY_KEY, ...(run ? [STORY_RUN_KEY] : [])]) expect(JSON.parse(store.data.get(key)!).version).toBe(STORY_VERSION);
       expect(loadStory(store)).toEqual({ story, run, issue: null });
     }
   });
@@ -311,7 +312,8 @@ describe("第二、三章走得完", () => {
     expect(canTake(story, bag)).toBe(true);
     const expected = rate(chapter, story, bag);
     expect(expected).toBeGreaterThanOrEqual(0.7);
-    expect(expected).toBeLessThanOrEqual(0.95);
+    // 穿戴不占背包格，第三章多出两格带水，比装备版之前宽松；上限按装备计划放到 98%。
+    expect(expected).toBeLessThanOrEqual(chapter === "hot" ? 0.98 : 0.95);
     expect(rate(chapter, { ...story, attrs: NO_ATTRS }, bag)).toBeGreaterThan(0.4);
     expect(rate(chapter, story, { ...bag, [wear]: 0 })).toBeLessThan(expected - 0.05);
     expect(rate(chapter, { ...story, points: 16, attrs: { leg: ATTR_MAX, body: ATTR_MAX, nerve: ATTR_MAX, craft: ATTR_MAX } }, bag)).toBeGreaterThan(expected);
@@ -319,7 +321,7 @@ describe("第二、三章走得完", () => {
 
   it("机器人能把两章的支线一起带回来；路上每件事都有话说、有声音", () => {
     const heard = new Set<string>();
-    for (const [chapter, bag, sides] of [["ice", ICE_PACK, "toolbox"], ["hot", { ...HOT_PACK, pick: 1, water: HOT_PACK.water - 1 }, "pageTwo"]] as const) {
+    for (const [chapter, bag, sides] of [["ice", { ...ICE_PACK, ration: ICE_PACK.ration + 1 }, "toolbox"], ["hot", { ...HOT_PACK, pick: 1, water: HOT_PACK.water - 1 }, "pageTwo"]] as const) {
       const story: Story = { ...storyAt(chapter), stash: { ...storyAt(chapter).stash, pick: 1 } };
       const luck = Array.from({ length: 40 }, (_, i) => i + 1).find((n) => {
         const { state } = playStory(story, chapter, bag, n, { sides: true });

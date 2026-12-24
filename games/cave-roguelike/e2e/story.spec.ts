@@ -3,6 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { allot, combineAtHub, hear, NEW_STORY, nextScene, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
 import { ALL_ITEM_IDS, ITEMS, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
+import { STORY_VERSION } from "../src/save/story";
 import { PACKS } from "../tools/packs";
 import { playStory, type StoryBotOptions, type StoryPlay } from "../tools/story-bot";
 import { HOT_PACK, ICE_PACK } from "../tools/story-packs";
@@ -31,7 +32,7 @@ async function sample(page: Page, name: string): Promise<void> {
   if (!process.env.SAVE_SAMPLES) return;
   const data = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /\/story(-run)?$/.test(k))));
   mkdirSync("tests/fixtures/saves", { recursive: true });
-  writeFileSync(`tests/fixtures/saves/story-v2-${name}.json`, JSON.stringify(data));
+  writeFileSync(`tests/fixtures/saves/story-v${STORY_VERSION}-${name}.json`, JSON.stringify(data));
 }
 
 async function packFor(page: Page, hands: Hands, bag: Bag): Promise<void> {

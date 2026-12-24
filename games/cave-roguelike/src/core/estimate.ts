@@ -1,6 +1,7 @@
 import { BALANCE as B } from "../data/balance";
 import { CAVES, LAYERS, rogueLayer, type CaveId, type LayerSpec } from "../data/caves";
 import { ALL_ITEM_IDS as ITEM_IDS, type Bag } from "../data/items";
+import type { Worn } from "../data/equipment";
 import { bagWeight, gearWarmth } from "./bag";
 import { BASE, hasLamp, type Rules } from "./rules";
 import { stepCost } from "./survival";
@@ -19,13 +20,13 @@ function supplyOf(bag: Bag): Stats {
 /** 按各层平均温度估算四要素各能撑多少步：算上随身补给，不算扎营，负重按出发时计。 */
 export const estimateRange = (cave: CaveId, bag: Bag): Stats => estimateFor(Array.from({ length: LAYERS }, (_, i) => rogueLayer(cave, i + 1)), bag);
 
-export function estimateFor(layers: readonly LayerSpec[], bag: Bag, rules: Rules = BASE): Stats {
-  const load = bagWeight(bag);
-  const oilSteps = hasLamp(bag) ? bag.oil * rules.oilSteps : 0;
+export function estimateFor(layers: readonly LayerSpec[], bag: Bag, rules: Rules = BASE, worn?: Worn): Stats {
+  const load = bagWeight(bag, worn);
+  const oilSteps = hasLamp(bag, worn) ? bag.oil * rules.oilSteps : 0;
   const costAt = (stat: Stat, walked: number) =>
     layers.reduce(
       (sum, { cave, temp }, i) =>
-        sum + stepCost({ temp: temp + gearWarmth(bag, temp, rules.oneCoat), load, sinceRest: walked, lit: walked < oilSteps, layer: i + 1, gloom: CAVES[cave].gloom, rules })[stat],
+        sum + stepCost({ temp: temp + gearWarmth(bag, temp, rules.oneCoat, worn), load, sinceRest: walked, lit: walked < oilSteps, layer: i + 1, gloom: CAVES[cave].gloom, rules })[stat],
       0,
     ) / layers.length;
   const supply = supplyOf(bag);

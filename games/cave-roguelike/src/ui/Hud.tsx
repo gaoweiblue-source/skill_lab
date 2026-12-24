@@ -8,6 +8,7 @@ import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { BEAST } from "../data/dangers";
+import { HANDS, LAMP_IDS } from "../data/equipment";
 import { ITEMS, type ItemId } from "../data/items";
 import { SITES } from "../data/sites";
 import { CHAPTERS, SPOTS } from "../data/story";
@@ -62,6 +63,13 @@ const EXTRA: typeof QUICK = [
   { key: "T", item: "smoke", label: "点熏包" },
   { key: "G", item: "incense", label: "点安魂香" },
 ];
+
+/** 快捷栏上画手里那盏灯。 */
+function lampOf(run: GameState): ItemId {
+  const worn = run.story?.worn;
+  const held = worn && HANDS.map((hand) => worn[hand]).find((id) => id && LAMP_IDS.includes(id));
+  return held ?? (run.bag.everLamp ? "everLamp" : run.bag.minerLamp ? "minerLamp" : "lamp");
+}
 
 function Stats({ run }: { run: GameState }) {
   const cost = stepCost(contextOf(run));
@@ -173,9 +181,9 @@ function WideHud({ run }: { run: GameState }) {
               <b>{run.bag[item]}</b>
             </button>
           ))}
-          <button title="开关油灯" disabled={!hasLamp(run.bag)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
+          <button title="开关油灯" disabled={!hasLamp(run.bag, run.story?.worn)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
             <kbd>L</kbd>
-            <ItemIcon item={run.bag.everLamp ? "everLamp" : run.bag.minerLamp ? "minerLamp" : "lamp"} />
+            <ItemIcon item={lampOf(run)} />
             <b>{lampLit(run) ? "开" : "关"}</b>
           </button>
           <button title={`举火吓退附近的野兽，耗 ${BEAST.flareOil} 步灯油`} disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
@@ -193,7 +201,7 @@ function WideHud({ run }: { run: GameState }) {
           </button>
           <button title="查看背包" onClick={() => setPanel("bag")}>
             <kbd>B</kbd>
-            <b>{bagWeight(run.bag)}kg</b>
+            <b>{bagWeight(run.bag, run.story?.worn)}kg</b>
           </button>
           {run.story && (
             <button title="把两样东西拼成一样" onClick={() => setPanel("craft")}>
@@ -255,7 +263,7 @@ function CompactHud({ run }: { run: GameState }) {
             <b>{run.bag[item]}</b>
           </button>
         ))}
-        <button disabled={!hasLamp(run.bag)} aria-pressed={lampLit(run)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
+        <button disabled={!hasLamp(run.bag, run.story?.worn)} aria-pressed={lampLit(run)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
           油灯{lampLit(run) ? "开" : "关"}
         </button>
         <button disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>

@@ -1,5 +1,6 @@
 import { begin, canCamp, floorOf, interactionAt, nearFire, step } from "../src/core/game";
-import { fits, withItem } from "../src/core/bag";
+import { withItem } from "../src/core/bag";
+import { fitsIn } from "../src/core/equip";
 import { depart, type Story } from "../src/core/journey";
 import { DIRS, flood, pathTo, route } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
@@ -80,7 +81,7 @@ export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   const gate = gateLeft(s);
   const lacks = !!gate && !canPass(s, gate);
   const plan = lacks ? planFor(bag, gate.needs![0]) : { missing: [], next: null };
-  const makes = (r: Recipe) => fits(withItem(withItem(withItem(bag, r.a, -1), r.b, -1), r.id, 1)) && (!r.hot || nearFire(floorOf(s), s.pos));
+  const makes = (r: Recipe) => fitsIn(s, withItem(withItem(withItem(bag, r.a, -1), r.b, -1), r.id, 1)) && (!r.hot || nearFire(floorOf(s), s.pos));
   if (canCamp(s)) {
     if (plan.next && makes(plan.next)) return { type: "combine", a: plan.next.a, b: plan.next.b };
     // 过关卡的工具没到手前，材料不挪作他用。

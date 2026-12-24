@@ -1,6 +1,7 @@
 import { CHAPTERS } from "../data/story";
 import { SITES, type SiteOption, type SiteOptionId } from "../data/sites";
-import { fits, withItem } from "./bag";
+import { withItem } from "./bag";
+import { fitsIn, withBag } from "./equip";
 import { at, flood, inMap, pathTo, xOf, yOf } from "./grid";
 import { rulesOf } from "./rules";
 import { applyStats, floorOf, withFloor } from "./state";
@@ -46,23 +47,23 @@ function collect(s: GameState, loot: Site["loot"]): GameState {
   const piles: Pile[] = [...floorOf(s).piles];
   for (const { item, count } of loot) {
     let left = count;
-    while (left > 0 && fits(withItem(bag, item, 1))) {
+    while (left > 0 && fitsIn(s, withItem(bag, item, 1))) {
       bag = withItem(bag, item, 1);
       left--;
     }
     if (left) piles.push({ pos: s.pos, item, count: left });
   }
-  return withFloor({ ...s, bag }, { piles });
+  return withFloor(withBag(s, bag), { piles });
 }
 
 function fillBags(s: GameState): GameState {
   let { bag } = s;
   while (bag.emptyBag > 0) {
     const next = withItem(withItem(bag, "emptyBag", -1), "water", 1);
-    if (!fits(next)) break;
+    if (!fitsIn(s, next)) break;
     bag = next;
   }
-  return { ...s, bag };
+  return withBag(s, bag);
 }
 
 export function choose(s: GameState, id: SiteOptionId, events: GameEvent[]): GameState | Reject {

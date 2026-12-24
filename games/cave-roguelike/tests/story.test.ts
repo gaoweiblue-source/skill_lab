@@ -6,6 +6,7 @@ import { makeFloor } from "../src/core/floors";
 import { newGame, step } from "../src/core/game";
 import { CELLS, flood } from "../src/core/grid";
 import { allot, canTake, combineAtHub, currentChapter, depart, isOpen, nextScene, NEW_STORY, pointsLeft, reportOf, settleTrip, spent, trimPack, type Story } from "../src/core/journey";
+import { dress } from "../src/core/equip";
 import { BASE, rulesFor } from "../src/core/rules";
 import type { GameState } from "../src/core/types";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type ItemId } from "../src/data/items";
@@ -29,7 +30,7 @@ const floorsOf = (chapter: ChapterId) => {
 };
 const inStory = (bag: Partial<Record<ItemId, number>>, patch: Partial<GameState> = {}, spots: { id: (typeof SPOT_IDS)[number]; pos: number }[] = []) => {
   const base = stateIn(room({ spots }), bag, patch);
-  return { ...base, story: { chapter: "prologue" as const, attrs: NO_ATTRS, taken: {}, recipes: [], done: [], maps: [], lost: null } };
+  return { ...base, story: { chapter: "prologue" as const, attrs: NO_ATTRS, taken: {}, recipes: [], done: [], maps: [], lost: null, worn: dress(base.bag) } };
 };
 
 /** 拼出它要用的全部素材，和要会的每一种拼法。 */
@@ -291,7 +292,7 @@ describe("故事存档", () => {
     const dir = new URL("./fixtures/saves/", import.meta.url);
     const names = readdirSync(dir).filter((n) => n.startsWith("story-v"));
     expect(names.length).toBeGreaterThanOrEqual(3);
-    for (const v of [1, 2]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
+    for (const v of [1, 2, 3]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
     for (const name of names) {
       const store = memory();
       for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, string>)) store.setItem(k, v);

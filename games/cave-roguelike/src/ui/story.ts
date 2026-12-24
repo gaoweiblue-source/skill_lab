@@ -1,5 +1,7 @@
 import { create } from "zustand";
-import { allot, canTake, combineAtHub, currentChapter, depart, hear, nextScene, NEW_STORY, reportOf, splitAtHub, trimPack, type Report, type Story } from "../core/journey";
+import { allot, combineAtHub, currentChapter, depart, hear, nextScene, NEW_STORY, reportOf, splitAtHub, repack, trimPack, wearAtHub, type Report, type Story } from "../core/journey";
+import type { Slot } from "../data/equipment";
+import type { Reject } from "../core/types";
 import type { GameState } from "../core/types";
 import type { Bag, ItemId } from "../data/items";
 import type { SceneId } from "../data/scenes";
@@ -31,6 +33,8 @@ interface StoryUi {
   arrive: () => void;
   setChapter: (chapter: ChapterId) => void;
   setPack: (pack: Bag) => void;
+  /** 在火塘换一格；换不了返回原因。 */
+  wear: (slot: Slot, item: ItemId | null) => Reject | null;
   allot: (id: AttrId, delta: 1 | -1) => void;
   /** 拼成了返回 true。 */
   combine: (a: ItemId, b: ItemId) => boolean;
@@ -69,7 +73,7 @@ export const useStory = create<StoryUi>()((set, get) => {
       done = next !== s;
       return next;
     });
-    if (done) set({ pack: trimPack(get().story, get().pack) });
+    if (done) set({ pack: trimPack(get().story, get().story.pack) });
     return done;
   };
 
@@ -92,10 +96,23 @@ export const useStory = create<StoryUi>()((set, get) => {
       set({ report: null, scene: id && { id, replay: false }, ...prepOf(story) });
     },
     setChapter: (chapter) => set({ chapter }),
-    setPack: (pack) => {
-      if (!canTake(get().story, pack)) return;
-      set({ pack });
-      change((s) => ({ ...s, pack }));
+    setPack: (next) => {
+      const from = get().pack;
+      const packed = repack({ ...get().story, pack: from }, from, next);
+      if (!packed) return;
+      set({ pack: packed.pack });
+      change((s) => ({ ...s, ...packed }));
+    },
+    wear: (slot, item) => {
+      let why: Reject | null = null;
+      change((s) => {
+        const next = wearAtHub({ ...s, pack: get().pack }, slot, item);
+        if (typeof next !== "string") return next;
+        why = next;
+        return s;
+      });
+      if (!why) set({ pack: get().story.pack });
+      return why;
     },
     allot: (id, delta) => change((s) => allot(s, id, delta)),
     combine: (a, b) => atHub((s) => {
@@ -119,7 +136,7 @@ export const useStory = create<StoryUi>()((set, get) => {
       get().refresh();
       const { story, chapter, pack, saved, issue } = get();
       if (saved || issue === "newer") return null;
-      const run = depart(story, chapter, trimPack(story, pack), crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0]);
+      const run = depart(story, chapter, trimPack(story, pack), crypto.randomUUID(), crypto.getRandomValues(new Uint32Array(1))[0], story.worn);
       set({ notice: null, report: null, issue: null });
       saveTrip(storage, run);
       return run;
