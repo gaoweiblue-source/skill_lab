@@ -6,7 +6,7 @@ import { press } from "./layout";
 import { ALL_ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 import { RECIPES } from "../data/recipes";
 import { SITES, type SiteKind, type SiteOptionId } from "../data/sites";
-import { SPOTS } from "../data/story";
+import { ENDINGS, SPOTS } from "../data/story";
 import { recipeText } from "../core/craft";
 
 export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", strength: "力量", spirit: "精神" };
@@ -14,23 +14,23 @@ export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", 
 export const CAUSE_TEXT: Record<Stat, string> = {
   food: "食物耗尽，饿倒在洞里。",
   water: "水喝光了，渴死在洞里。",
-  strength: "力量耗尽，再也迈不动一步。",
-  spirit: "精神崩溃，迷失在黑暗里。",
+  strength: "力量耗尽，累死在洞里。",
+  spirit: "精神崩溃，在洞里走丢了。",
 };
 
 /** 故事里倒下了会有人来救，不写死。 */
 export const FALL_TEXT: Record<Stat, string> = {
-  food: "饿得没了力气，你倒在洞里。",
-  water: "渴得眼前发黑，你倒在洞里。",
-  strength: "腿一软，再也没能站起来。",
-  spirit: "黑暗压过来，你缩在石头边上，动不了了。",
+  food: "你饿晕了，倒在洞里。",
+  water: "你渴晕了，倒在洞里。",
+  strength: "你累得站不起来，倒在洞里。",
+  spirit: "你吓得走不动了，倒在洞里。",
 };
 
 const LOW_TEXT: Record<Stat, string> = {
   food: "肚子饿得发慌。",
   water: "喉咙干得冒烟。",
   strength: "两腿发软，该扎营了。",
-  spirit: "心神不宁，需要光和休息。",
+  spirit: "心里发慌，该点灯，也该歇歇了。",
 };
 
 const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
@@ -50,7 +50,7 @@ const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
   tooWeak: "你现在撑不住。",
   noBlend: "这两样拼不到一块儿。",
   needFire: "要在篝火旁边才能做。",
-  plotItem: "这个丢不得。",
+  plotItem: "这个不能丢。",
   needTool: "现在过不去，得有合适的工具。",
   worn: "这件穿在身上，先卸下来。",
 };
@@ -61,7 +61,7 @@ export interface Message {
   tone: Tone;
 }
 
-const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药", salve: "抹上药膏，身上松快多了", soup: "喝下一碗热菌汤", stew: "吃完一锅矿工炖锅", coldWater: "喝下一袋冰镇水，凉到心里", clearTea: "喝下一壶清心茶" };
+const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药", salve: "抹上药膏，身上不那么疼了", soup: "喝下一碗热菌汤", stew: "吃完一锅矿工炖锅", coldWater: "喝下一袋冰镇水，凉快多了", clearTea: "喝下一壶清心茶" };
 
 const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
   rockfall: "头顶的石头砸了下来！",
@@ -72,8 +72,8 @@ const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
 };
 
 const CHOSE_TEXT: Record<SiteOptionId, string> = {
-  search: "你翻了翻背包，心里有点发毛。",
-  mourn: "你低头站了一会儿，心里踏实多了。",
+  search: "你翻了翻背包，有点害怕。",
+  mourn: "你站着默哀了一会儿，没那么慌了。",
   follow: "你循着回声记下了一条路，小地图更新了。",
   fill: "喝足了湖水，空袋也都灌满了。",
   dive: "湖水冷得刺骨，你捞到了东西。",
@@ -107,7 +107,7 @@ export function describe(event: GameEvent): Message | null {
       if (isSite(event.what)) return say(`看到了${SITES[event.what].name}。`, "good");
       return say(`看到了${ITEMS[event.what].name}。`, "good");
     case "picked":
-      return say(event.item === "relic" ? "拿到遗物了！现在活着走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
+      return say(event.item === "relic" ? "拿到遗物了！现在走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
     case "used": {
       const costs = STATS.filter((k) => (USE[event.item]?.[k] ?? 0) < 0).map((k) => `，${STAT_NAMES[k]} ${USE[event.item]![k]}`);
       const more = STATS.filter((k) => k !== event.stat && (USE[event.item]?.[k] ?? 0) > 0).map((k) => `，${STAT_NAMES[k]} +${USE[event.item]![k]}`);
@@ -146,35 +146,37 @@ export function describe(event: GameEvent): Message | null {
     case "shaken":
       return say("甩掉它了。", "good");
     case "flared":
-      return say("火苗猛地窜起，野兽逃开了。", "good");
+      return say("你把火举高，野兽跑了。", "good");
     case "hurt":
       return say(`${HURT_TEXT[event.by]}${effectText(event.damage)}`, "bad");
     case "iceHeld":
-      return say("冰面嘎吱作响，还好你够轻。");
+      return say("冰面嘎吱响，没破。");
     case "chose": {
       const gained = event.gained.map((g) => `${ITEMS[g.item].name} ×${g.count}`).join("、");
       return say(gained ? `${CHOSE_TEXT[event.option]}得到${gained}。` : CHOSE_TEXT[event.option], "good");
     }
     case "phantom":
-      return say(event.kind === "steps" ? "身后好像有脚步声，回头什么也没有。" : "那边有什么在闪光？", "bad");
+      return say(event.kind === "steps" ? "身后好像有脚步声，回头没看见人。" : "那边有什么在闪光？", "bad");
     case "phantomGone":
-      return say("走近一看，什么都没有。是错觉。", "bad");
+      return say("走近一看，什么都没有，看错了。", "bad");
     case "combined":
       return say(`${event.first ? "拼出了新东西：" : "拼成了"}${ITEMS[event.item].name}。`, "good");
     case "spotSeen":
       return say(`看到了${SPOTS[event.id].name}。`, "good");
     case "visited": {
       const { gives, got, passed } = SPOTS[event.id];
-      if (gives) return say(got ?? `拿到${ITEMS[gives].name}了！现在活着走回洞口。`, "good");
+      if (gives) return say(got ?? `拿到${ITEMS[gives].name}了！现在走回洞口。`, "good");
       if (event.learned) return say(`学会了拼${ITEMS[event.learned].name}：${recipeText(RECIPES.find((r) => r.id === event.learned)!)}。`, "good");
       return say(passed ?? "记进了手记。", "good");
     }
+    case "ended":
+      return say(ENDINGS[event.id].done, event.id === "take" ? "bad" : "good");
     case "recovered":
       return say(`捡回了掉的包：${listItems(event.items)}。`, "good");
     case "smoked":
-      return say("浓烟呛人，附近的野兽夹着尾巴跑了。", "good");
+      return say("烟很呛，附近的野兽都跑了。", "good");
     case "hushed":
-      return say("香气漫开，这一层静了下来。野兽都睡着了，你走之前不会醒。", "good");
+      return say("你点上安魂香。这一层的野兽都睡着了，你走之前不会醒。", "good");
     case "equipped":
       if (event.item) return say(`${event.slot === "hook" ? "挂上" : HANDS.includes(event.slot) ? "拿上" : "穿上"}${ITEMS[event.item].name}。`);
       return say(`把${ITEMS[event.old!].name}收进背包。`);

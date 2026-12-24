@@ -11,7 +11,7 @@ import { hasLamp, rulesOf } from "../src/core/rules";
 import { BALANCE } from "../src/data/balance";
 import { BEAST, BEASTS, HAZARDS } from "../src/data/dangers";
 import type { GameState } from "../src/core/types";
-import { COOLING_CAP, EFFECTS, fitsSlot, GEAR_SLOTS, HANDS, HOOK_HELMET, SLOTS, WARMTH_CAP, type Worn } from "../src/data/equipment";
+import { COOLING_CAP, EFFECTS, fitsSlot, GEAR_SLOTS, HANDS, HOOK_HELMET, LAMP_IDS, SLOTS, WARMTH_CAP, type Worn } from "../src/data/equipment";
 import { RECIPES } from "../src/data/recipes";
 import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag } from "../src/data/items";
 import { NO_ATTRS } from "../src/data/story-rules";
@@ -230,7 +230,7 @@ describe("火塘里换装和拼拆", () => {
 
 describe("旧存档升级到装备版", () => {
   const dir = new URL("./fixtures/saves/", import.meta.url);
-  const old = readdirSync(dir).filter((n) => /^story-v[1234]-/.test(n));
+  const old = readdirSync(dir).filter((n) => /^story-v[12345]-/.test(n));
 
   const load = (name: string) => {
     const store = memory();
@@ -249,7 +249,7 @@ describe("旧存档升级到装备版", () => {
     for (const [bag, worn] of [[story.pack, story.worn], ...(run ? [[run.bag, run.story!.worn] as const] : [])] as const) {
       for (const slot of SLOTS) if (worn[slot]) expect(fitsSlot(worn[slot], slot)).toBe(true);
       for (const id of ALL_ITEM_IDS) expect(wornCount(worn, id)).toBeLessThanOrEqual(bag[id]);
-      if (bag.lamp + bag.minerLamp + bag.everLamp > 0) expect(HANDS.some((hand) => worn[hand]?.toLowerCase().includes("lamp"))).toBe(true);
+      if (LAMP_IDS.some((id) => bag[id] > 0)) expect(HANDS.some((hand) => LAMP_IDS.includes(worn[hand]!))).toBe(true);
       if (bag.cloak + bag.mantle > 0) expect(worn.cloak).toBeDefined();
       if (bag.rig + bag.strap > 0) expect(worn.back).toBeDefined();
       expect(bagWeight(bag, worn)).toBeLessThanOrEqual(bagWeight(bag));

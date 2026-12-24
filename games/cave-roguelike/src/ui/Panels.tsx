@@ -136,7 +136,7 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
         ))}
       </ul>
       <p className={spot && !deadly ? "dim" : "bad"}>
-        {chased ? `野兽正在追你，没法休息。先甩掉它，或${press("F", "举火")}吓退。` : !spot ? "这里不能扎营，换一块空地。" : deadly ? "这样休息会要了你的命。" : "休息后，走路消耗的力量也会恢复到最低。"}
+        {chased ? `野兽正在追你，没法休息。先甩掉它，或${press("F", "举火")}吓退。` : !spot ? "这里不能扎营，换一块空地。" : deadly ? "现在的食物和水撑不过这一觉。" : "休息后，走路消耗的力量也会恢复到最低。"}
       </p>
       <div className="row end">
         <button onClick={close}>算了</button>
@@ -273,7 +273,7 @@ function EndPanel({ run }: { run: GameState }) {
       <section className={`panel dialog ending ${escaped ? "won" : "lost"}`} role="dialog" aria-label="结算">
         <h1>{relic ? "带回遗物" : escaped ? "平安撤退" : "探险失败"}</h1>
         {escaped ? (
-          <p>{relic ? "你带着遗物走出洞口，重新见到阳光。" : "这次没拿到遗物，但人还在，下次再来。"}</p>
+          <p>{relic ? "你带着遗物走出了洞口。" : "这次没拿到遗物，下次再来。"}</p>
         ) : (
           run.causes.map((c) => (
             <p key={c} className="bad">

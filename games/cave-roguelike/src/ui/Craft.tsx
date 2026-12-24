@@ -46,7 +46,7 @@ export function Craft({ count, known, blocked, note, onCombine, onClose }: Props
     if (!r || why) {
       if (!r) tried.add(pairOf(x, y));
       playCues([{ id: "denied" }]);
-      return setSaid({ text: why ?? "拼不到一块儿。东西都还在，一样没少。", bad: true });
+      return setSaid({ text: why ?? "拼不到一块儿。东西没少。", bad: true });
     }
     onCombine(x, y);
     playCues([{ id: "craft" }]);

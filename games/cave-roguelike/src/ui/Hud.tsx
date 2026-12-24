@@ -1,4 +1,4 @@
-import { caveOf, contextOf, feltTemp, interactionAt, isLit, lampLit, oilLeft } from "../core/game";
+import { caveOf, contextOf, feltTemp, hasEmber, interactionAt, isLit, lampLit, oilLeft } from "../core/game";
 import { depthOf } from "../core/floors";
 import { hasLamp } from "../core/rules";
 import { bagWeight } from "../core/bag";
@@ -103,7 +103,7 @@ function Temp({ run }: { run: GameState }) {
 }
 
 const Light = ({ run }: { run: GameState }) => (
-  <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${oilLeft(run)}` : isLit(run) ? "篝火照明" : "没有光"}</span>
+  <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? (hasEmber(run) ? "灯里有火种" : `灯油 ${oilLeft(run)}`) : isLit(run) ? "篝火照明" : "没有光"}</span>
 );
 
 function Tip() {

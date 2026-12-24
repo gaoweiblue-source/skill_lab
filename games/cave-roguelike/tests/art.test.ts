@@ -7,6 +7,9 @@ import { CAVE_IDS, type CaveId } from "../src/data/caves";
 import { VENT_ERUPTS, VENT_WARNING, type HazardKind } from "../src/data/dangers";
 import { STANDARD_PACK } from "../src/data/items";
 import { paintHazard } from "../src/render/hazards";
+import { ENDING_IDS } from "../src/data/story";
+import { EndingScene } from "../src/render/ending";
+import { SPOT_ART, TAKEN_ART, PORTRAITS } from "../src/render/story-art";
 import * as icons from "../src/render/icons";
 import { CAVE_COLORS, COLORS, ink, LIGHT, LUMA, SHADOWS } from "../src/render/palette";
 import { Frame, type Art } from "../src/render/raster";
@@ -24,7 +27,7 @@ it("主调色板正好 32 色，没有重复", () => {
 });
 
 it("字符画每行一样宽，只用调色板里的颜色", () => {
-  const arts = [...collect(icons), ...collect(sprites)];
+  const arts = [...collect(icons), ...collect(sprites), ...collect(SPOT_ART), ...collect(TAKEN_ART), ...collect(PORTRAITS)];
   expect(arts.length).toBeGreaterThan(80);
   for (const art of arts) {
     for (const row of art) {
@@ -196,6 +199,22 @@ describe("场景", () => {
     const fire = { ...dark, floors: dark.floors.map((f) => ({ ...f, fires: [dark.pos + 1] })) };
     expect(light(state)).toBeGreaterThan(light(dark) * 1.5);
     expect(light(fire)).toBeGreaterThan(light(state) * 1.1);
+  });
+
+  it("三张结局画铺满各种窗口，静止时不动，彼此不同", () => {
+    for (const [w, h] of [[320, 180], [427, 240], [195, 380]]) {
+      const shots = ENDING_IDS.map((id) => {
+        const scene = new EndingScene(id);
+        scene.still = true;
+        const [a, b] = [new Frame(w, h), new Frame(w, h)];
+        scene.paint(a, 0);
+        scene.paint(b, 5000);
+        expect(a.px).toEqual(b.px);
+        expect(a.px.every((c) => c < 32)).toBe(true);
+        return a.px.join();
+      });
+      expect(new Set(shots).size).toBe(3);
+    }
   });
 
   it("标题画面铺满各种窗口，静止时不动", () => {

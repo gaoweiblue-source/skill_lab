@@ -78,7 +78,7 @@ export const TRAITS: Partial<Record<ItemId, string>> = {
   minerLamp: "照得很远",
   glowBag: "不用油也亮",
   fossil: "比铁还硬",
-  coin: "前人留下来",
+  coin: "以前的人留下",
   sulfur: "呛鼻子",
   pearl: "凉得扎手",
   opal: "握着发烫",
@@ -86,7 +86,7 @@ export const TRAITS: Partial<Record<ItemId, string>> = {
   water: "能解渴",
   cloak: "能披在身上",
   smoke: "一点就冒烟",
-  offering: "能告慰亡者",
+  offering: "祭死人用",
   tea: "又苦又提神",
   hat: "戴在头上",
   linen: "轻薄的衣裳",
@@ -109,8 +109,9 @@ const KINDS: Partial<Record<ItemId, Kind>> = {
   ...Object.fromEntries([...SUPPLY_IDS, "emptyBag"].map((id) => [id, "supply"])),
   ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew", "smoke", "blast", "incense", "coldWater", "clearTea"].map((id) => [id, "made"])),
   ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame", "cenLamp", "shade", "undying"].map((id) => [id, "gear"])),
-  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter"].map((id) => [id, "key"])),
+  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter", "tag"].map((id) => [id, "key"])),
   luda: "friend",
+  cen: "friend",
 };
 export const kindOf = (id: ItemId): Kind => KINDS[id] ?? "raw";
 /** 剧情要用的，不进仓库，也不能丢。 */

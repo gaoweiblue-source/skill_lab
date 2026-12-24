@@ -1,5 +1,5 @@
 import { ventPhase } from "../core/dangers";
-import { beastVisible, caveOf, floorOf, lampLit } from "../core/game";
+import { beastVisible, caveOf, endingOf, floorOf, lampLit } from "../core/game";
 import { at, distance, inMap, xOf, yOf } from "../core/grid";
 import { hasLamp } from "../core/rules";
 import { optionsLeft } from "../core/sites";
@@ -14,7 +14,7 @@ import { flickerAt, lightMap, shade, type LightMap } from "./light";
 import { hash } from "./noise";
 import { DARKER, ink, LIGHT, VOID, WHITE } from "./palette";
 import { Frame } from "./raster";
-import { BAT_ART, BAT_SPOTS, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, LUDA_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
+import { BAT_ART, BAT_SPOTS, CEN_ART, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, LUDA_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
 import { SPOT_ART, TAKEN_ART } from "./story-art";
 import { paintTerrain, TILE } from "./terrain";
 
@@ -100,7 +100,7 @@ export class Scene {
     frame.px.fill(VOID);
     if (!state || !light) return;
     const floor = floorOf(state);
-    const key = `${state.id}/${state.layer}`;
+    const key = `${state.id}/${state.layer}/${caveOf(state)}`;
     if (this.terrain?.key !== key) this.terrain = { key, frame: paintTerrain(floor, caveOf(state), state.layer === 1) };
 
     const time = still ? 0 : now;
@@ -131,7 +131,9 @@ export class Scene {
     for (const o of [...(floor.spots ?? [])].reverse()) {
       const open = spotOpen(state, o);
       if (!open && SPOTS[o.id].needs) continue;
-      frame.draw((!open && TAKEN_ART[o.id]) || SPOT_ART[o.id], sx(o.pos), sy(o.pos) - (o.id === "lost" ? beat(450, 2) : 0), false, open || SPOTS[o.id].gives ? undefined : DARKER);
+      // 只取一粒，或者没动它，火还在原处烧着。
+      const burning = !!SPOTS[o.id].endings && !endingOf(state)?.chill;
+      frame.draw((!open && !burning && TAKEN_ART[o.id]) || SPOT_ART[o.id], sx(o.pos), sy(o.pos) - (o.id === "lost" ? beat(450, 2) : 0), false, open || burning || SPOTS[o.id].gives ? undefined : DARKER);
       if (open && !still) glint(frame, sx(o.pos) + 3, sy(o.pos) + 2, time + o.pos * 370);
     }
     state.phantoms.forEach((p, i) => {
@@ -162,11 +164,11 @@ export class Scene {
     // 站得低的后画，挡住高处的。
     const actors = [...beasts.map((o) => ({ y: o.y, draw: () => paintBeast(frame, o.b, o.x, o.y, o.flip, o.moving, floor.hushed ? 0 : time) })), { y: heroY - camera.y, draw: () => drawHero() }];
     const { friend } = this;
-    if (state.bag.luda > 0 && friend.at !== state.pos) {
+    if ((state.bag.luda > 0 || state.bag.cen > 0) && friend.at !== state.pos) {
       const x = lerp(xOf(friend.from), xOf(friend.at), t) - camera.x;
       const y = lerp(yOf(friend.from), yOf(friend.at), t) - camera.y;
       const way = this.facing;
-      actors.push({ y: y - 1, draw: () => this.paintFriend(frame, x, y, way, t, beat(700, 2)) });
+      actors.push({ y: y - 1, draw: () => this.paintFriend(frame, state.bag.cen > 0 ? CEN_ART : LUDA_ART, x, y, way, t, beat(700, 2)) });
     }
     for (const actor of actors.sort((a, b) => a.y - b.y)) actor.draw();
     if (this.hurtBy?.kind === "rockfall" && hurtFor < FALL_MS) paintFallingRocks(frame, heroX - camera.x, heroY - camera.y, hurtFor / FALL_MS);
@@ -181,9 +183,9 @@ export class Scene {
     for (const { b, x, y, flip } of beasts) paintSigns(frame, b, x, y, flip, light.visible.has(b.pos), time);
   }
 
-  private paintFriend(frame: Frame, x: number, y: number, facing: Facing, t: number, breath: number): void {
+  private paintFriend(frame: Frame, look: typeof LUDA_ART, x: number, y: number, facing: Facing, t: number, breath: number): void {
     frame.darken(x + 3, y + 14, 10, 2);
-    const { idle, walk } = LUDA_ART[facing];
+    const { idle, walk } = look[facing];
     frame.draw(t < 1 ? walk[(this.strides % 2) * 2 + (t < 0.55 ? 0 : 1)] : idle[breath], x, y);
   }
 

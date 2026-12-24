@@ -1,5 +1,5 @@
 import { beastTooClose } from "../core/dangers";
-import { beastVisible, canBurn, canCamp, canPitch, floorOf, interactionAt, lampLit, oilLeft } from "../core/game";
+import { beastVisible, canBurn, canCamp, canPitch, floorOf, hasEmber, interactionAt, lampLit, oilLeft } from "../core/game";
 import { distance } from "../core/grid";
 import type { GameState } from "../core/types";
 import { CHAPTERS } from "../data/story";
@@ -42,7 +42,7 @@ const TIPS: readonly Tip[] = [
     id: "camp",
     when: (s) => (s.stats.strength <= 45 || s.stats.spirit <= 45 || s.sinceRest >= 110) && canCamp(s) && !beastTooClose(s) && (canPitch(s) || canBurn(s)),
     done: (s, shown) => s.camps > shown.camps,
-    text: () => `累了，也心慌了。${press("C", "扎营")}休息，能找回力量和精神。越久不休息，走路越费力。`,
+    text: () => `力量和精神低了。${press("C", "扎营")}休息可以恢复。越久不休息，走路越费力。`,
   },
   {
     id: "beast",
@@ -75,7 +75,7 @@ const TIPS: readonly Tip[] = [
     when: (s) => here(s) === "fill" || here(s) === "drink",
     text: () => `这是水源。${atFeet()}就能喝，或灌满空袋。每处只能取几次。`,
   },
-  { id: "site", when: (s) => here(s) === "site", done: (s) => here(s) !== "site", text: () => `这里有点特别。${atFeet()}看看，再决定。选之前会写明代价。` },
+  { id: "site", when: (s) => here(s) === "site", done: (s) => here(s) !== "site", text: () => `这里有东西。${atFeet()}看看，再决定。选之前会写明代价。` },
   {
     id: "down",
     mode: "rogue",
@@ -106,7 +106,7 @@ const TIPS: readonly Tip[] = [
     done: (s) => hasLamp(s.bag, s.story!.worn),
     text: () => `灯没拿在手上，不会亮。${useLayout.getState().touch ? "点“背包”，再点“换装备”" : "按 V 打开装备"}，换到手里。`,
   },
-  { id: "oil", when: (s) => lampLit(s) && oilLeft(s) <= 60, text: () => "灯油快没了。没有光，精神掉得快三倍，该往回走了。" },
+  { id: "oil", when: (s) => lampLit(s) && !hasEmber(s) && oilLeft(s) <= 60, text: () => "灯油快没了。没有光，精神掉得快三倍，该往回走了。" },
   {
     id: "stats",
     when: (s) => s.steps >= 6,
@@ -118,7 +118,7 @@ const TIPS: readonly Tip[] = [
     when: () => true,
     done: (s, shown) => s.steps - shown.steps >= 3,
     text: (s) =>
-      (useLayout.getState().touch ? "点地面走过去，或用方向键一格格走。" : "按方向键或 WASD 走，也可以直接点地面。") + (s.story ? "发亮的地方都值得看看。" : "先找到通往下一层的路。"),
+      (useLayout.getState().touch ? "点地面走过去，或用方向键一格格走。" : "按方向键或 WASD 走，也可以直接点地面。") + (s.story ? "发亮的地方可以过去看看。" : "先找到通往下一层的路。"),
   },
 ];
 

@@ -5,7 +5,7 @@ import { bagWeight } from "./bag";
 import { at, DIRS, distance, flood, hasSight, inMap, pathTo, xOf, yOf } from "./grid";
 import { Rng } from "./rng";
 import { hasLamp, rulesOf } from "./rules";
-import { applyStats, beastVisible, burnOil, floorOf, isClear, lampLit, nearFire, oilLeft, withFloor } from "./state";
+import { applyStats, beastVisible, burnOil, floorOf, hasEmber, isClear, lampLit, nearFire, oilLeft, withFloor } from "./state";
 import type { Beast, GameEvent, GameState, Hazard, Reject, Stats } from "./types";
 
 export const hazardAt = (s: GameState, pos: number): Hazard | undefined =>
@@ -163,7 +163,7 @@ export function endTurn(s: GameState, events: GameEvent[]): GameState {
 const beastsWithin = (s: GameState, range: number): Beast[] =>
   floorOf(s).beasts.filter((b) => b.mood !== "scared" && distance(b.pos, s.pos) <= range && (b.mood === "alert" || beastVisible(s, b)));
 
-export const canFlare = (s: GameState): boolean => lampLit(s) && oilLeft(s) >= BEAST.flareOil;
+export const canFlare = (s: GameState): boolean => lampLit(s) && (hasEmber(s) || oilLeft(s) >= BEAST.flareOil);
 
 export function flare(s: GameState, events: GameEvent[]): GameState | Reject {
   if (!hasLamp(s.bag, s.story?.worn)) return "noLamp";

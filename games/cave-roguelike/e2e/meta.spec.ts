@@ -144,7 +144,7 @@ test("图鉴：没见过的只给线索，见过后留下记录", async ({ page 
   await page.reload();
   await page.getByRole("button", { name: "图鉴" }).click();
   await dialog.getByRole("button", { name: "遗物" }).click();
-  await expect(dialog).toContainText("走得出去才算数");
+  await expect(dialog).toContainText("带出洞口才算数");
 });
 
 test("引导：照做后收起，能跳过，也能重新打开", async ({ page }) => {

@@ -10,7 +10,7 @@ import { Rng } from "../src/core/rng";
 import type { Action, GameState, Spot } from "../src/core/types";
 import { GEAR_SLOTS, HANDS, SLOTS } from "../src/data/equipment";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../src/data/items";
-import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotDef, type SpotId } from "../src/data/story";
+import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type EndingId, type SpotDef, type SpotId } from "../src/data/story";
 import { RECIPES, type Recipe, type RecipeId } from "../src/data/recipes";
 import { decide, type BotOptions } from "./bot";
 
@@ -19,6 +19,8 @@ export interface StoryBotOptions extends BotOptions {
   craft?: readonly RecipeId[];
   /** 去拿支线。 */
   sides?: boolean;
+  /** 到了火心前选哪一样，不写就是分火。 */
+  ending?: EndingId;
   /** 在洞里按冷热换装；走岔时也会顺手换错。 */
   swap?: boolean;
 }
@@ -109,7 +111,7 @@ export function goalFor(s: GameState, sides = false): number | undefined {
 export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   const { bag, stats } = s;
   const spot = spotHere(s);
-  if (spot && canDo(s, SPOTS[spot.id])) return { type: "visit" };
+  if (spot && canDo(s, SPOTS[spot.id])) return SPOTS[spot.id].endings ? { type: "visit", pick: opts.ending ?? "split" } : { type: "visit" };
   const change = opts.swap ? rewear(s) : null;
   if (change) return change;
   const gate = gateLeft(s);
@@ -139,7 +141,8 @@ export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   if (stats.strength <= 45 && bag.salve > 0) return { type: "use", item: "salve" };
   if (stats.food <= 60 && bag.stew > 0) return { type: "use", item: "stew" };
   if (stats.food <= 65 && bag.soup > 0) return { type: "use", item: "soup" };
-  if (stats.water <= 60 && bag.coldWater > 0) return { type: "use", item: "coldWater" };
+  // 过关卡要用的那一袋别喝了。
+  if (stats.water <= 60 && bag.coldWater > (gate?.needs?.includes("coldWater") ? 1 : 0)) return { type: "use", item: "coldWater" };
   const notes = floorOf(s).spots!.filter((o) => floorOf(s).seen[o.pos] && spotOpen(s, o) && canDo(s, SPOTS[o.id]) && !SPOTS[o.id].gives && s.bag[CHAPTERS[s.story!.chapter].item] === 0);
   return decide(s, { loot: true, ...opts, need, goal: (now) => nearest(now, notes.map((o) => o.pos)) ?? goalFor(now, opts.sides) });
 }

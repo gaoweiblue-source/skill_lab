@@ -13,7 +13,7 @@ import { at, DIRS, inMap, xOf, yOf } from "./grid";
 import { hasLamp, rulesOf } from "./rules";
 import { choose, siteHere } from "./sites";
 import { combine, spotHere, visit } from "./spots";
-import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, isClear, look, withFloor } from "./state";
+import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, hasEmber, isClear, look, withFloor } from "./state";
 import { idleCost, stepCost } from "./survival";
 import { STATS, type Action, type GameEvent, type GameState, type Pile, type Reject, type Stats, type StepResult } from "./types";
 import { TOOLS, USABLE, USE } from "./use";
@@ -286,7 +286,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
 
 function toggleLamp(s: GameState, events: GameEvent[]): GameState | Reject {
   if (!hasLamp(s.bag, s.story?.worn)) return "noLamp";
-  if (!s.lampOn && s.lampFuel <= 0 && s.bag.oil <= 0) return "noOil";
+  if (!s.lampOn && !hasEmber(s) && s.lampFuel <= 0 && s.bag.oil <= 0) return "noOil";
   events.push({ type: "lamp", on: !s.lampOn });
   return look({ ...s, lampOn: !s.lampOn }, events);
 }
@@ -328,7 +328,7 @@ function perform(s: GameState, action: Action, events: GameEvent[]): GameState |
       return typeof next === "string" ? next : idle(next, events);
     }
     case "visit": {
-      const next = visit(s, events);
+      const next = visit(s, events, action.pick);
       return typeof next === "string" ? next : idle(next, events);
     }
     case "choose": {

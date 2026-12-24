@@ -8,7 +8,7 @@ import { rulesFor } from "../core/rules";
 import { STATS } from "../core/types";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, STANDARD_PACK, type ItemId } from "../data/items";
 import { kindOf, type Kind } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, endsIn } from "../data/story";
 import { Wearing } from "./Equip";
 import { HubEquip } from "./HubEquip";
 import { listItems, STAT_NAMES } from "./messages";
@@ -48,7 +48,7 @@ export function StoryPrep() {
             </button>
           );
         })}
-        <p>{story.cleared.includes(chapter) ? "目标已经完成，可以回去捡东西。" : `${aim}。`}</p>
+        <p>{story.cleared.includes(chapter) ? (endsIn(chapter) ? "可以重返火心，重新选。" : "目标已经完成，可以回去捡东西。") : `${aim}。`}</p>
         <p className="dim">
           {advice}气温 {temps}°C。
         </p>

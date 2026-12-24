@@ -13,7 +13,7 @@ import type { AmbienceId, SoundId } from "./sounds";
 const STEPS: Record<CaveId, SoundId> = { limestone: "stepLimestone", ice: "stepIce", hot: "stepHot" };
 const HURTS: Record<HazardKind | BeastKind, SoundId> = { rockfall: "rockfall", thinIce: "iceBreak", vent: "steam", crawler: "bite", bats: "bats" };
 const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb", salve: "herb", soup: "drink", stew: "eat", coldWater: "drink", clearTea: "drink" };
-const GATES: Partial<Record<SpotKind, SoundId>> = { cliff: "hook", ice: "chip", room: "chip", rubble: "blast", wind: "lampOn" };
+const GATES: Partial<Record<SpotKind, SoundId>> = { cliff: "hook", ice: "chip", room: "chip", rubble: "blast", wind: "lampOn", gate: "steam" };
 /** 听得见喷口和野兽的距离，格。 */
 const EARSHOT = 7;
 
@@ -75,6 +75,8 @@ function soundOf(event: GameEvent): SoundId | null {
       return "found";
     case "visited":
       return SPOTS[event.id].gives ? "relic" : (GATES[SPOTS[event.id].kind] ?? (event.learned ? "treasure" : "page"));
+    case "ended":
+      return event.id === "take" ? "iceBreak" : event.id === "split" ? "lampOn" : "hush";
     case "smoked":
       return "smoke";
     case "hushed":

@@ -147,6 +147,13 @@ export const LUDA_ART: Record<Facing, HeroFrames> = (() => {
   return { up: frames(HERO_ART.up), down: frames(HERO_ART.down), left: frames(HERO_ART.left), right: frames(HERO_ART.right) };
 })();
 
+/** 扶着走的老岑：花白头发，旧袄。 */
+export const CEN_ART: Record<Facing, HeroFrames> = (() => {
+  const dress = (a: Art): Art => recolor(a, { y: "W", Y: "w", w: "w", o: "g", e: "9", E: "R", r: "4", t: "3" });
+  const frames = (f: HeroFrames): HeroFrames => ({ idle: f.idle.map(dress), walk: f.walk.map(dress) });
+  return { up: frames(HERO_ART.up), down: frames(HERO_ART.down), left: frames(HERO_ART.left), right: frames(HERO_ART.right) };
+})();
+
 /** 坐在火边，标题画面用。 */
 export const SEATED_ART = stack(
   BLANK,

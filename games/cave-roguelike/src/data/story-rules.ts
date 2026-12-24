@@ -21,6 +21,11 @@ export const GEAR = {
   glowDark: 1.8,
   everOil: 2,
   undyingOil: 4,
+  /** 灯里养着火心的火，冷处体感高几度。 */
+  emberWarmth: 6,
+  /** 扶着老岑走：像多背了几 kg，吃喝也得分他一份。 */
+  cenLoad: 14,
+  cenShare: 2,
   /** 挂在灯盔上的灯比拿在手里照得近几格。 */
   hookSightLoss: 1,
   /** 带着护身符，精神低于这个数才会看见幻觉。 */
@@ -41,8 +46,8 @@ export interface AttrDef {
 }
 
 export const ATTRS: Record<AttrId, AttrDef> = {
-  leg: { name: "脚力", about: "背得动，走得远", effect: (n) => `负重 ${12 + n * GEAR.legLoad} kg 起才吃力，疲劳积累慢 ${n * GEAR.legFatigue} 步` },
-  body: { name: "体质", about: "耐冷，耐热", effect: (n) => `冷热的额外消耗 -${percent(n * GEAR.bodyWeather)}` },
-  nerve: { name: "胆识", about: "不怕黑，不怕深", effect: (n) => `精神消耗 -${percent(n * GEAR.nerveCalm)}` },
-  craft: { name: "巧手", about: "会歇，会修", effect: (n) => `扎营恢复 +${percent(n * GEAR.craftRest)}${n >= GEAR.craftPerTent ? `，帐篷多用 ${Math.floor(n / GEAR.craftPerTent)} 次` : ""}` },
+  leg: { name: "脚力", about: "能多背，走久了不容易累", effect: (n) => `负重 ${12 + n * GEAR.legLoad} kg 起才吃力，疲劳积累慢 ${n * GEAR.legFatigue} 步` },
+  body: { name: "体质", about: "冷热的地方少掉食物和水", effect: (n) => `冷热的额外消耗 -${percent(n * GEAR.bodyWeather)}` },
+  nerve: { name: "胆识", about: "精神掉得慢", effect: (n) => `精神消耗 -${percent(n * GEAR.nerveCalm)}` },
+  craft: { name: "巧手", about: "扎营恢复得多", effect: (n) => `扎营恢复 +${percent(n * GEAR.craftRest)}${n >= GEAR.craftPerTent ? `，帐篷多用 ${Math.floor(n / GEAR.craftPerTent)} 次` : ""}` },
 };
