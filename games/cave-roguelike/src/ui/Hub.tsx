@@ -22,7 +22,7 @@ type Open = "attrs" | "craft" | "gear" | "journal" | "split" | "restart" | null;
 
 /** 阿棠此刻想说的一句。 */
 function greeting(s: Story): string {
-  if (s.lost) return `包掉在${CHAPTERS[s.lost.chapter].name}第 ${s.lost.layer} 层了，里面有${listItems(s.lost.items)}。能捡就捡，人比包要紧。`;
+  if (s.lost) return `包掉在${CHAPTERS[s.lost.chapter].name}第 ${s.lost.layer} 层了，里面有${listItems(s.lost.items)}。顺路就捡回来，别专门去冒险。`;
   if (pointsLeft(s)) return TANG.points;
   const ending = s.endings.at(-1);
   if (ending) return TANG.end[ending];
@@ -62,7 +62,7 @@ export function Hub() {
         <header className="finale">
           <h1>{ENDINGS[ending].name}</h1>
           <p>
-            深洞余火 · 全文完
+            深洞余火 · 剧终
             <br />
             看过 {story.endings.length}/{ENDING_IDS.length} 种结局
           </p>
@@ -222,7 +222,7 @@ function Journal({ onClose }: { onClose: () => void }) {
                 {SPOTS[id].name}
               </button>
             ))}
-            {!found.length && <p className="dim">还什么都没记。</p>}
+            {!found.length && <p className="dim">还没有记录。</p>}
           </div>
         </section>
       </div>

@@ -269,14 +269,14 @@ export const useGame = create<Ui>()((set, get) => {
     },
     resume: () => {
       const run = latest(get().saved);
-      if (run) enter(run, "接着上次的脚步继续走。");
+      if (run) enter(run, "接着上次的地方继续走。");
       else goTitle("那次探险已经在另一个标签页结束了。");
     },
     toStory: () => {
       useStory.getState().refresh();
       const { saved: trip, issue } = useStory.getState();
       if (issue === "newer") return;
-      if (trip) enter(trip, "接着上次的脚步继续走。");
+      if (trip) enter(trip, "接着上次的地方继续走。");
       else get().toHub();
     },
     toHub: () => {

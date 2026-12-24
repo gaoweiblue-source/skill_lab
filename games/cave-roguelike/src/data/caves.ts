@@ -28,7 +28,7 @@ export const TYPICAL_STEPS = 340;
 export const CAVES: Record<CaveId, CaveDef> = {
   limestone: {
     name: "溶洞",
-    desc: "温度宜人，但岔路多、蝙蝠多，最磨人的是黑暗。",
+    desc: "不冷不热，岔路和蝙蝠多。洞里黑，精神掉得快。",
     baseTemp: 14,
     tempPerLayer: -1,
     gloom: 2.2,
@@ -54,7 +54,7 @@ export const CAVES: Record<CaveId, CaveDef> = {
   },
   hot: {
     name: "热泉",
-    desc: "越深越热，水掉得飞快，能喝的水源却很少。",
+    desc: "越深越热，水掉得快，水源又少。",
     baseTemp: 38,
     tempPerLayer: 5,
     gloom: 1,

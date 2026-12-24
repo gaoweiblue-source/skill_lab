@@ -12,7 +12,7 @@ import { eraseStory, finishTrip, loadStory, saveStory, saveTrip, type StoryIssue
 const ISSUES: Record<Exclude<StoryIssue, null>, string> = {
   newer: "这份故事存档来自更新的版本，请用新版打开。存档没有改动。",
   broken: "上次的故事存档读不出来，只能从头开始。原文件另存了一份，没有删除。",
-  brokenRun: "上一趟的进度读不出来，只好当作没去过。火塘里的东西一件没少。",
+  brokenRun: "上一趟的进度读不出来，只好当作没去过。火塘里的东西都还在。",
 };
 
 interface StoryUi {

@@ -19,15 +19,15 @@ export const WORN_WEIGHT = 0.5;
 export const SLOT_NAMES: Record<Slot, string> = { head: "头盔", hook: "灯钩", top: "上衣", legs: "裤子", cloak: "斗篷", left: "左手", right: "右手", shoes: "鞋", back: "背包" };
 
 export const SLOT_ABOUT: Record<Slot, string> = {
-  head: "护住脑袋",
+  head: "少受落石和蝙蝠的伤",
   hook: "挂一盏灯",
-  top: "冷热里的内层",
-  legs: "护住腿脚",
+  top: "贴身穿，防冷或防热",
+  legs: "少受咬伤和烫伤",
   cloak: "大幅御寒或隔热",
   left: "灯要拿在手里才亮",
   right: "灯要拿在手里才亮",
-  shoes: "走得稳，走得久",
-  back: "背得动，带得下",
+  shoes: "走久了没那么累",
+  back: "能多背一些",
 };
 
 export const LAMP_IDS: readonly ItemId[] = ["lamp", "minerLamp", "everLamp", "undying"];

@@ -96,7 +96,7 @@ async function playThrough(page: Page, hands: Hands, samples = false): Promise<v
   story = settleTrip(story, prologue.state);
 
   await click(page, hands, "回火塘");
-  await expect(talk).toContainText("先学会回来");
+  await expect(talk).toContainText("吃的剩一半就往回走");
   await skipTalk(page, hands);
   await click(page, hands, /^属性/);
   await click(page, hands, "加一点胆识");
@@ -275,10 +275,10 @@ async function playRift(page: Page, hands: Hands, samples = false): Promise<void
   await page.goto("/");
   await click(page, hands, "故事模式（回到火塘）");
   const talk = page.getByRole("dialog", { name: "对话" });
-  await expect(talk).toContainText("一头是冰，一头是火");
+  await expect(talk).toContainText("裂谷那地方一边冷一边热");
   for (const button of ["继续", "继续", "继续"]) await click(page, hands, button);
   // 那份存档里当时没把字条给她看。
-  await expect(talk).toContainText("你还有话没跟我说");
+  await expect(talk).toContainText("上回你没说完的话");
   await click(page, hands, "好");
   await expect(page.locator(".hub")).toContainText("第四章「裂谷」");
   let story = await saved(page);
@@ -318,7 +318,7 @@ async function playRift(page: Page, hands: Hands, samples = false): Promise<void
   await click(page, hands, "跳过");
   await expect(talk).toContainText("手指不是冻掉的");
   for (const button of ["继续", "继续"]) await click(page, hands, button);
-  await expect(talk).toContainText("藏了一路的字条");
+  await expect(talk).toContainText("上回没敢讲");
   await skipTalk(page, hands);
   await expect(page.locator(".hub")).toContainText("第五章「火心」");
   story = hearAll(story);
@@ -356,7 +356,7 @@ async function playHeart(page: Page, hands: Hands, samples = false): Promise<voi
   await page.goto("/");
   await click(page, hands, "故事模式（回到火塘）");
   const talk = page.getByRole("dialog", { name: "对话" });
-  await expect(talk).toContainText("再往下，我也没走过");
+  await expect(talk).toContainText("再往下我就没去过了");
   await skipTalk(page, hands);
   await expect(page.locator(".hub")).toContainText("第五章「火心」");
   let story = await saved(page);
@@ -395,7 +395,7 @@ async function playHeart(page: Page, hands: Hands, samples = false): Promise<voi
     story = settleTrip(story, play.state);
     await click(page, hands, "回火塘");
     if (!n) {
-      await expect(talk).toContainText("她翻过来，看了很久");
+      await expect(talk).toContainText("她看了看背面的字");
       await click(page, hands, "跳过");
     }
     await expect(page.locator(".finale")).toContainText(ENDINGS[ending].name);

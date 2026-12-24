@@ -46,8 +46,8 @@ export interface AttrDef {
 }
 
 export const ATTRS: Record<AttrId, AttrDef> = {
-  leg: { name: "脚力", about: "背得动，走得远", effect: (n) => `负重 ${12 + n * GEAR.legLoad} kg 起才吃力，疲劳积累慢 ${n * GEAR.legFatigue} 步` },
-  body: { name: "体质", about: "耐冷，耐热", effect: (n) => `冷热的额外消耗 -${percent(n * GEAR.bodyWeather)}` },
-  nerve: { name: "胆识", about: "不怕黑，不怕深", effect: (n) => `精神消耗 -${percent(n * GEAR.nerveCalm)}` },
-  craft: { name: "巧手", about: "会歇，会修", effect: (n) => `扎营恢复 +${percent(n * GEAR.craftRest)}${n >= GEAR.craftPerTent ? `，帐篷多用 ${Math.floor(n / GEAR.craftPerTent)} 次` : ""}` },
+  leg: { name: "脚力", about: "能多背，走久了不容易累", effect: (n) => `负重 ${12 + n * GEAR.legLoad} kg 起才吃力，疲劳积累慢 ${n * GEAR.legFatigue} 步` },
+  body: { name: "体质", about: "冷热的地方少掉食物和水", effect: (n) => `冷热的额外消耗 -${percent(n * GEAR.bodyWeather)}` },
+  nerve: { name: "胆识", about: "精神掉得慢", effect: (n) => `精神消耗 -${percent(n * GEAR.nerveCalm)}` },
+  craft: { name: "巧手", about: "扎营恢复得多", effect: (n) => `扎营恢复 +${percent(n * GEAR.craftRest)}${n >= GEAR.craftPerTent ? `，帐篷多用 ${Math.floor(n / GEAR.craftPerTent)} 次` : ""}` },
 };
