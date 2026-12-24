@@ -31,7 +31,7 @@ npm run dev        # http://localhost:5199
 | `npm test` | 单元、地图生成、存档、解锁、种子和平衡测试 |
 | `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，用键盘和手机横竖屏走完故事的序章到第三章（包括拿旧版存档接着玩），把旧版存档逐份打开换装，在桌面和手机横竖屏下量每个列表的按钮和数字是否完整、对齐，以及 32 色、各级缩放和实际声音输出；`PW_BROWSER=webkit npx playwright test layout` 换成 Safari 的内核量一遍（先运行 `npx playwright install webkit`） |
 | `npm run balance` | 让机器人每组跑 1000 局，分别打印初始物品和全部解锁时的生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
-| `npm run balance:story` | 机器人每组跑 1000 局故事各章，打印预期属性、不加点、不带对应衣物、四项全满时的生还率，约半小时；`npm run balance:story 200 ice,hot` 只跑第二、三章各 200 局 |
+| `npm run balance:story` | 机器人每组跑 1000 局故事各章，打印预期属性、不加点、不带对应衣物、四项全满时的生还率，约半小时；`npm run balance:story 200 ice,hot` 只跑第二、三章各 200 局；`npm run balance:story -- 1000 echo,ice,hot gear` 只跑第一到三章穿新装备的几组 |
 | `npm run lint` | 代码检查 |
 
 结算页的种子（如 `L1-000003V-T`）可以复制给别人，在备包页填入就是同一张图；开头的字母是洞窟，后面的数字是地图版本。网址后加 `?seed=123` 也能固定地图。

@@ -53,14 +53,15 @@ export function settleWorn(worn: Worn, before: Bag, after: Bag): Worn {
   return next;
 }
 
-/** 按能穿的都穿上。气温偏热时斗篷和上衣优先挑隔热的；灯盔在就把灯挂上去。 */
+/** 按能穿的都穿上。气温偏热时斗篷和上衣优先挑隔热的。 */
 export function dress(bag: Bag, temp?: number): Worn {
   const first = (...ids: ItemId[]) => ids.find((id) => bag[id] > 0);
   const hot = temp !== undefined && temp > B.hotAbove;
   const cold = temp !== undefined && temp < B.coldBelow;
   const lamp = first("everLamp", "minerLamp", "lamp");
   const head = first(HOOK_HELMET, "hat");
-  const hook = head === HOOK_HELMET ? lamp : undefined;
+  // 挂灯照得近 1 格，只在冷处、手炉和手杖都要拿时才值得。
+  const hook = head === HOOK_HELMET && cold && first("warmer") && first("ironStaff", "staff") ? lamp : undefined;
   const picks: Partial<Record<Slot, ItemId | undefined>> = {
     head,
     hook,

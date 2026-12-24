@@ -1,13 +1,14 @@
 import { begin, canCamp, floorOf, interactionAt, nearFire, step } from "../src/core/game";
 import { withItem } from "../src/core/bag";
-import { fitsIn } from "../src/core/equip";
+import { dress, equip, fitsIn } from "../src/core/equip";
 import { depart, type Story } from "../src/core/journey";
 import { DIRS, flood, pathTo, route } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
 import { canPass, spotHere, spotOpen } from "../src/core/spots";
 import { Rng } from "../src/core/rng";
 import type { Action, GameState, Spot } from "../src/core/types";
-import type { Bag, ItemId } from "../src/data/items";
+import { GEAR_SLOTS, HANDS, SLOTS } from "../src/data/equipment";
+import { ALL_ITEM_IDS, type Bag, type ItemId } from "../src/data/items";
 import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotDef, type SpotId } from "../src/data/story";
 import { RECIPES, type Recipe, type RecipeId } from "../src/data/recipes";
 import { decide, type BotOptions } from "./bot";
@@ -17,6 +18,36 @@ export interface StoryBotOptions extends BotOptions {
   craft?: readonly RecipeId[];
   /** 去拿支线。 */
   sides?: boolean;
+  /** 在洞里按冷热换装；走岔时也会顺手换错。 */
+  swap?: boolean;
+}
+
+/** 隔这么多回合看一眼身上的装备合不合适。 */
+const SWAP_EVERY = 5;
+
+/** 气温变了就换一件更合适的。 */
+function rewear(s: GameState): Action | null {
+  if (!canCamp(s) || s.turns % SWAP_EVERY !== 0) return null;
+  const { worn } = s.story!;
+  const want = dress(s.bag, floorOf(s).temps[s.pos]);
+  for (const slot of SLOTS) {
+    const item = want[slot];
+    // 左右手之间不用倒来倒去；灯钩和手里要分清。
+    if (!item || worn[slot] === item || (HANDS.includes(slot) && HANDS.some((hand) => worn[hand] === item))) continue;
+    // 这只手里的东西还要留着，就换另一只手。
+    const keep = HANDS.includes(slot) && !!worn[slot] && HANDS.some((hand) => want[hand] === worn[slot]);
+    const target = keep ? HANDS.find((hand) => hand !== slot)! : slot;
+    if (typeof equip(s.bag, worn, target, item) !== "string") return { type: "equip", slot: target, item };
+  }
+  return null;
+}
+
+/** 手滑：随便卸一件，或换上包里任意一件能穿的。 */
+function fumble(s: GameState, rng: Rng): Action | null {
+  if (!canCamp(s)) return null;
+  const slot = rng.pick(SLOTS);
+  const item = rng.pick([null, ...ALL_ITEM_IDS.filter((id) => s.bag[id] > 0 && GEAR_SLOTS[id]?.includes(slot))]);
+  return typeof equip(s.bag, s.story!.worn, slot, item) === "string" ? null : { type: "equip", slot, item };
 }
 
 /** 背包满了又缺主线材料时，按这个顺序丢。 */
@@ -78,6 +109,8 @@ export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   const { bag, stats } = s;
   const spot = spotHere(s);
   if (spot && canDo(s, SPOTS[spot.id])) return { type: "visit" };
+  const change = opts.swap ? rewear(s) : null;
+  if (change) return change;
   const gate = gateLeft(s);
   const lacks = !!gate && !canPass(s, gate);
   const plan = lacks ? planFor(bag, gate.needs![0]) : { missing: [], next: null };
@@ -119,6 +152,9 @@ export interface StoryPlay {
   actions: Action[];
 }
 
+/** 会换装时，走岔的回合里有这么大的机会变成换错装备。 */
+const FUMBLE = 0.3;
+
 /** clumsy：每回合有这么大的机会乱走一步，用来模拟不熟练的玩家。 */
 export function finish(start: GameState, opts: StoryBotOptions = {}, clumsy = 0): StoryPlay {
   let state = start;
@@ -127,8 +163,9 @@ export function finish(start: GameState, opts: StoryBotOptions = {}, clumsy = 0)
   while (state.status === "exploring" && actions.length < MAX_TURNS) {
     let action = decideStory(state, opts);
     if (clumsy && slips.next() < clumsy) {
-      const [dx, dy] = slips.pick(DIRS);
-      action = { type: "move", dx, dy };
+      const wrong = opts.swap && slips.next() < FUMBLE ? fumble(state, slips) : null;
+      const [dx, dy] = wrong ? [0, 0] : slips.pick(DIRS);
+      action = wrong ?? { type: "move", dx: dx!, dy: dy! };
     }
     const result = step(state, action);
     const [first] = result.events;

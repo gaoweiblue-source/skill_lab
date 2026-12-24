@@ -157,7 +157,9 @@ describe("新装备", () => {
     const off = step(hung, { type: "equip", slot: "head", item: null }).state;
     expect(off.story!.worn).toEqual({ left: "lamp" });
     expect(step(inCave({ lamp: 1 }, {}), { type: "equip", slot: "hook", item: "lamp" }).events[0]).toMatchObject({ type: "rejected" });
-    expect(dress(makeBag({ lamp: 1, lampHelm: 1, hat: 1 }))).toEqual({ head: "lampHelm", hook: "lamp" });
+    // 自动穿戴默认把灯拿在手里；冷处手炉和手杖都要拿时才挂上灯钩。
+    expect(dress(makeBag({ lamp: 1, lampHelm: 1, hat: 1, staff: 1 }))).toEqual({ head: "lampHelm", left: "lamp", right: "staff" });
+    expect(dress(makeBag({ lamp: 1, lampHelm: 1, staff: 1, warmer: 1 }), -10)).toEqual({ head: "lampHelm", hook: "lamp", left: "staff", right: "warmer" });
   });
 
   it("背架能多背，换下来装不下就换不了", () => {
