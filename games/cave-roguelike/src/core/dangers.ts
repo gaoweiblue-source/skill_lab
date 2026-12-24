@@ -1,4 +1,5 @@
-import { BEAST, BEASTS, HAZARDS, ICE_HOLDS, PHANTOM, VENT_CYCLE, VENT_ERUPTS } from "../data/dangers";
+import { BEAST, BEASTS, HAZARDS, PHANTOM, VENT_CYCLE, VENT_ERUPTS } from "../data/dangers";
+import type { Harm } from "../data/equipment";
 import { GEAR } from "../data/story-rules";
 import { bagWeight } from "./bag";
 import { at, DIRS, distance, flood, hasSight, inMap, pathTo, xOf, yOf } from "./grid";
@@ -21,14 +22,19 @@ export const beastAt = (s: GameState, pos: number): Beast | undefined => floorOf
 
 export const ventPhase = (s: GameState, hazard: Hazard): number => (s.turns + hazard.offset) % VENT_CYCLE;
 
-export const iceHolds = (s: GameState): boolean => bagWeight(s.bag, s.story?.worn) <= ICE_HOLDS;
+export const iceHolds = (s: GameState): boolean => bagWeight(s.bag, s.story?.worn) <= rulesOf(s).iceHolds;
 
-/** 危险地形对现在的你有多疼。 */
-export function hazardDamage(s: GameState, kind: Hazard["kind"]): Partial<Stats> {
-  const { damage } = HAZARDS[kind];
-  const { rockfall } = rulesOf(s);
-  return kind === "rockfall" && rockfall !== 1 ? { strength: damage.strength! * rockfall } : damage;
+/** 护具挡掉一部分以后，这一下有多疼。 */
+function guarded(s: GameState, harm: Harm, damage: Partial<Stats>): Partial<Stats> {
+  const factor = rulesOf(s).guard[harm] ?? 1;
+  return factor === 1 ? damage : Object.fromEntries(Object.entries(damage).map(([stat, n]) => [stat, n * factor]));
 }
+
+/** 危险地形对现在的你有多疼。薄冰没有护具挡得住。 */
+export const hazardDamage = (s: GameState, kind: Hazard["kind"]): Partial<Stats> =>
+  kind === "thinIce" ? HAZARDS[kind].damage : guarded(s, kind, HAZARDS[kind].damage);
+
+export const beastDamage = (s: GameState, kind: Beast["kind"]): Partial<Stats> => guarded(s, kind, BEASTS[kind].damage);
 
 /** 踩上落石区和薄冰的瞬间结算，整片随之失效。喷口在回合末结算。 */
 export function triggerHazard(s: GameState, from: number, events: GameEvent[]): GameState {
@@ -51,7 +57,7 @@ export function pushThrough(s: GameState, beast: Beast, from: number, events: Ga
   const swap = (b: Beast): GameState =>
     withFloor(s, { beasts: floorOf(s).beasts.map((o) => (o === beast ? { ...b, pos: from } : o)) });
   if (beast.mood === "scared" || floorOf(s).hushed) return swap(beast);
-  const { damage } = BEASTS[beast.kind];
+  const damage = beastDamage(s, beast.kind);
   events.push({ type: "hurt", by: beast.kind, damage });
   return applyStats(swap(scare(beast)), damage, events);
 }
@@ -63,6 +69,7 @@ function moveBeasts(s: GameState, rng: Rng, events: GameEvent[]): GameState {
   const free = (p: number) => open(p) && !nearFire(floor, p);
   const taken = new Set(floor.beasts.map((b) => b.pos));
   const hits: Beast[] = [];
+  const { wakeRange } = rulesOf(s);
 
   const go = (b: Beast, to: number | undefined): Beast => {
     if (to === undefined || (to !== s.pos && taken.has(to))) return b;
@@ -88,7 +95,7 @@ function moveBeasts(s: GameState, rng: Rng, events: GameEvent[]): GameState {
       return scare(b);
     }
     if (b.mood === "calm") {
-      if (distance(b.pos, s.pos) > BEAST.wakeRange || !hasSight(floor.tiles, b.pos, s.pos) || nearFire(floor, s.pos)) return b;
+      if (distance(b.pos, s.pos) > wakeRange || !hasSight(floor.tiles, b.pos, s.pos) || nearFire(floor, s.pos)) return b;
       events.push({ type: "roused" });
       return { ...b, mood: "alert" };
     }
@@ -106,7 +113,7 @@ function moveBeasts(s: GameState, rng: Rng, events: GameEvent[]): GameState {
 
   let next = withFloor(s, { beasts: floor.beasts.map(act) });
   for (const b of hits) {
-    const { damage } = BEASTS[b.kind];
+    const damage = beastDamage(s, b.kind);
     events.push({ type: "hurt", by: b.kind, damage });
     next = applyStats(next, damage, events);
   }
@@ -142,7 +149,7 @@ export function endTurn(s: GameState, events: GameEvent[]): GameState {
   let next: GameState = { ...s, turns: s.turns + 1 };
   const vent = hazardAt(next, next.pos);
   if (vent?.kind === "vent" && ventPhase(next, vent) === VENT_ERUPTS) {
-    const { damage } = HAZARDS.vent;
+    const damage = hazardDamage(next, "vent");
     events.push({ type: "hurt", by: "vent", damage });
     next = applyStats(next, damage, events);
   }
@@ -202,7 +209,7 @@ export function walkCost(s: GameState): (pos: number) => number {
     // 看不见时只记得熟睡的穴居兽在哪。
     const known = beastVisible(s, b) || (b.spotted && b.kind === "crawler" && b.mood === "calm");
     if (!known || b.mood === "scared") continue;
-    const reach = b.kind === "crawler" ? BEAST.wakeRange : 2;
+    const reach = b.kind === "crawler" ? rulesOf(s).wakeRange : 2;
     for (let dy = -reach; dy <= reach; dy++) {
       for (let dx = -reach; dx <= reach; dx++) {
         const x = xOf(b.pos) + dx;

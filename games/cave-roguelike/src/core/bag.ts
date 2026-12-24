@@ -1,5 +1,5 @@
 import { BALANCE } from "../data/balance";
-import { HANDS, SLOTS, WORN_WEIGHT, type Worn } from "../data/equipment";
+import { COOLING_CAP, EFFECTS, HELD, SLOTS, WARMTH_CAP, WORN_WEIGHT, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS as ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 
 const round = (n: number): number => Math.round(n * 10) / 10;
@@ -21,7 +21,7 @@ export function carried(bag: Bag, worn?: Worn): Bag {
 export function bagWeight(bag: Bag, worn: Worn = {}): number {
   const eased = SLOTS.reduce((sum, slot) => {
     const item = worn[slot];
-    return item && !HANDS.includes(slot) ? sum + ITEMS[item].weight * (1 - WORN_WEIGHT) : sum;
+    return item && !HELD.includes(slot) ? sum + ITEMS[item].weight * (1 - WORN_WEIGHT) : sum;
   }, 0);
   return round(ITEM_IDS.reduce((sum, id) => sum + ITEMS[id].weight * bag[id], 0) - eased);
 }
@@ -39,19 +39,40 @@ export function bagSlots(all: Bag, worn?: Worn): number {
   );
 }
 
-export const fits = (bag: Bag, worn?: Worn): boolean =>
-  bagWeight(bag, worn) <= BALANCE.maxWeight && bagSlots(bag, worn) <= BALANCE.maxSlots;
+/** 背得下多重、装得下几格。背架能多带一些。 */
+export function capacity(worn: Worn = {}): { weight: number; slots: number } {
+  const back = worn.back && EFFECTS[worn.back];
+  return { weight: back?.maxWeight ?? BALANCE.maxWeight, slots: back?.maxSlots ?? BALANCE.maxSlots };
+}
+
+export function fits(bag: Bag, worn?: Worn): boolean {
+  const max = capacity(worn);
+  return bagWeight(bag, worn) <= max.weight && bagSlots(bag, worn) <= max.slots;
+}
+
+const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
 
 /**
- * 衣物在这个气温下让体感变化多少。故事里传 worn，只算穿在身上的。
- * oneCoat：几件里只算最合适的一件，否则全部叠加。
+ * 衣物在这个气温下让体感变化多少。故事里传 worn，只算穿在身上的和手里的手炉。
+ * oneCoat：几件外衣里只算最合适的一件，否则全部叠加。
  */
 export function gearWarmth(bag: Bag, temp: number, oneCoat: boolean, worn?: Worn): number {
   const on = (id: ItemId) => (worn ? worn.cloak === id : bag[id] > 0);
   const coats = [...(on("cloak") ? [BALANCE.cloakWarmth] : []), ...(on("mantle") ? [BALANCE.mantleWarmth] : [])];
-  if (!oneCoat || coats.length < 2) return coats.reduce((sum, n) => sum + n, 0);
   const harsh = (n: number) => Math.max(BALANCE.coldBelow - temp - n, temp + n - BALANCE.hotAbove, 0);
-  return coats.reduce((best, n) => (harsh(n) < harsh(best) ? n : best));
+  const coat = !oneCoat || coats.length < 2 ? coats.reduce((sum, n) => sum + n, 0) : coats.reduce((best, n) => (harsh(n) < harsh(best) ? n : best));
+  if (!worn) return coat;
+
+  const effect = (slot: keyof Worn) => (worn[slot] ? EFFECTS[worn[slot]] : undefined);
+  const stove = Math.max(effect("left")?.warm ?? 0, effect("right")?.warm ?? 0);
+  const warm = (effect("top")?.warm ?? 0) + stove;
+  const cool = effect("top")?.cool ?? 0;
+  if (!warm && !cool) return coat;
+  // 内层和手炉只往舒服的方向补，冷处的东西到热处不会帮倒忙。
+  let felt = temp + coat;
+  felt += clamp(BALANCE.coldBelow - felt, 0, warm);
+  felt -= clamp(felt - BALANCE.hotAbove, 0, cool);
+  return clamp(round(felt - temp), -COOLING_CAP, WARMTH_CAP);
 }
 
 export const withItem = (bag: Bag, item: ItemId, delta: number): Bag => ({ ...bag, [item]: bag[item] + delta });

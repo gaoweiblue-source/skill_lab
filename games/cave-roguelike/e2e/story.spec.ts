@@ -337,7 +337,7 @@ test("拼合台：看线索，试错不丢东西，拼成就记住；手记和�
   const table = page.getByRole("dialog", { name: "拼合台" });
   const put = (name: string) => table.getByRole("button", { name: `放上${name}` }).click();
   await put("麻绳");
-  await expect(table).toContainText("还有 3 种拼法没找到");
+  await expect(table).toContainText("还有 6 种拼法没找到");
   await put("柴捆");
   await table.getByRole("button", { name: "试着拼" }).click();
   await expect(table).toContainText("拼不到一块儿");
@@ -346,7 +346,7 @@ test("拼合台：看线索，试错不丢东西，拼成就记住；手记和�
   await put("铁片");
   await table.getByRole("button", { name: "试着拼" }).click();
   await expect(table).toContainText("拼出了新东西：钩绳");
-  await expect(table).toContainText("会拼的 1/23");
+  await expect(table).toContainText("会拼的 1/37");
   await table.getByRole("button", { name: "拼一个钩绳" }).click();
   await expect(table).toContainText("拼成了钩绳");
   expect((await saved(page)).stash).toEqual({ hide: 1, grapple: 2 });

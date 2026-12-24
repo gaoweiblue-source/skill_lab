@@ -23,7 +23,7 @@ export function coefficients(ctx: StepContext) {
   return {
     cold: clamp((B.coldBelow - ctx.temp) / 10, 0, B.extremeMax) * rules.weather,
     heat: clamp((ctx.temp - B.hotAbove) / 10, 0, B.extremeMax) * rules.weather,
-    fatigue: 1 + Math.min(ctx.sinceRest / rules.fatigueSteps, 1),
+    fatigue: 1 + Math.min(Math.max(0, ctx.sinceRest - rules.grace) / rules.fatigueSteps, 1) * rules.fatigue,
     burden: 1 + Math.max(0, ctx.load / B.maxWeight - rules.freeLoadRatio) * B.loadSlope,
   };
 }

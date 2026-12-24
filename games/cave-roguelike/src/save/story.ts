@@ -14,7 +14,7 @@ import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from
  * 故事存档的版本。加了旧版不认识的内容（章节、物品、配方、地点）也要加 1，
  * 并在 migrate 里写清怎么从上一版升上来；tests/fixtures/saves/story-v*.json 是各版的真实样本。
  */
-export const STORY_VERSION = 3;
+export const STORY_VERSION = 4;
 export const STORY_KEY = "cave-roguelike/story";
 export const STORY_RUN_KEY = "cave-roguelike/story-run";
 export const STORY_OWNER_KEY = "cave-roguelike/story-owner";
@@ -110,8 +110,11 @@ function toThird(key: string, value: unknown): unknown {
   return { ...value, story: { ...value.story, worn: dress(makeBag(isBag(value.bag) ? value.bag : {}), floor?.temps?.[value.pos as number]) } };
 }
 
+/** 第 3 版 → 第 4 版：多了新装备和灯盔上的灯钩，旧数据照原样能用。 */
+const toFourth = (_key: string, value: unknown): unknown => value;
+
 /** 从旧版本一步步升上来，以后每加一版在这里补一步。认不出的版本返回 undefined。 */
-const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond, 2: toThird };
+const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond, 2: toThird, 3: toFourth };
 function migrate(key: string, value: unknown, version: number): unknown {
   let next: unknown = value;
   for (let v = version; v < STORY_VERSION; v++) next = STEPS[v]?.(key, next);

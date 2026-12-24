@@ -1,12 +1,18 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bagSlots, bagWeight, carried, fits, wornCount } from "../src/core/bag";
-import { dress, settleWorn } from "../src/core/equip";
+import { bagSlots, bagWeight, capacity, carried, fits, gearWarmth, wornCount } from "../src/core/bag";
+import { beastDamage, hazardDamage, iceHolds } from "../src/core/dangers";
+import { dress, nextTiers, settleWorn } from "../src/core/equip";
 import { lampLit, step } from "../src/core/game";
+import { visibleCells } from "../src/core/state";
+import { coefficients } from "../src/core/survival";
 import { combineAtHub, depart, NEW_STORY, settleTrip, splitAtHub, wearAtHub, type Story } from "../src/core/journey";
 import { hasLamp, rulesOf } from "../src/core/rules";
+import { BALANCE } from "../src/data/balance";
+import { BEAST, BEASTS, HAZARDS } from "../src/data/dangers";
 import type { GameState } from "../src/core/types";
-import { fitsSlot, HANDS, SLOTS, type Worn } from "../src/data/equipment";
+import { COOLING_CAP, EFFECTS, fitsSlot, GEAR_SLOTS, HANDS, HOOK_HELMET, SLOTS, WARMTH_CAP, type Worn } from "../src/data/equipment";
+import { RECIPES } from "../src/data/recipes";
 import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag } from "../src/data/items";
 import { NO_ATTRS } from "../src/data/story-rules";
 import { loadStory, saveStory, saveTrip, STORY_KEY, STORY_RUN_KEY, STORY_VERSION } from "../src/save/story";
@@ -82,6 +88,99 @@ describe("格子、重量和手", () => {
   });
 });
 
+describe("新装备", () => {
+  const wearing = (worn: Worn) => {
+    const bag: Partial<Bag> = {};
+    for (const id of Object.values(worn)) bag[id] = (bag[id] ?? 0) + 1;
+    return inCave(bag, worn);
+  };
+
+  it("每件能穿戴的新装备都拼得出来，也都有自己的用处", () => {
+    const fresh = ["hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame"] as const;
+    for (const id of fresh) {
+      expect(RECIPES.some((r) => r.id === id), id).toBe(true);
+      expect(GEAR_SLOTS[id]?.length, id).toBeGreaterThan(0);
+    }
+    const uses = fresh.map((id) => JSON.stringify([GEAR_SLOTS[id], EFFECTS[id], id === HOOK_HELMET]));
+    expect(new Set(uses).size).toBe(fresh.length);
+  });
+
+  it("头盔挡落石和蝙蝠，裤子挡穴居兽和喷口，薄冰谁都不挡", () => {
+    const bare = inCave({});
+    const hat = wearing({ head: "hat" });
+    const wraps = wearing({ legs: "wraps" });
+    expect(hazardDamage(hat, "rockfall").strength).toBe(HAZARDS.rockfall.damage.strength! / 2);
+    expect(beastDamage(hat, "bats")).not.toEqual(beastDamage(bare, "bats"));
+    expect(beastDamage(wraps, "crawler")).not.toEqual(BEASTS.crawler.damage);
+    expect(hazardDamage(wraps, "vent")).not.toEqual(HAZARDS.vent.damage);
+    expect(hazardDamage(wraps, "thinIce")).toEqual(HAZARDS.thinIce.damage);
+    expect(hazardDamage(hat, "vent")).toEqual(HAZARDS.vent.damage);
+  });
+
+  it("护腿和冰爪靴在缠腿和皮靴之上各多一样；手杖省久不扎营的力气", () => {
+    expect(rulesOf(wearing({ legs: "greaves" })).wakeRange).toBe(1);
+    expect(rulesOf(wearing({ legs: "wraps" })).wakeRange).toBe(BEAST.wakeRange);
+    expect(rulesOf(wearing({ shoes: "boots" })).grace).toBe(40);
+    const crampons = wearing({ shoes: "cramponBoots" });
+    expect(rulesOf(crampons).grace).toBe(40);
+    const heavy = (s: GameState) => ({ ...s, bag: { ...s.bag, fossil: 9 } });
+    expect([iceHolds(heavy(inCave({}))), iceHolds(heavy(crampons))]).toEqual([false, true]);
+    const tired = (worn: Worn) => coefficients({ temp: 14, load: 0, sinceRest: 10_000, lit: true, layer: 1, gloom: 1, rules: rulesOf(wearing(worn)) }).fatigue;
+    expect(tired({ right: "ironStaff" })).toBeLessThan(tired({ right: "staff" }));
+    expect(tired({ right: "staff" })).toBeLessThan(tired({}));
+    expect(tired({ left: "staff", right: "ironStaff" })).toBe(tired({ right: "ironStaff" }));
+  });
+
+  it("上衣和手炉只往舒服的方向补，加上斗篷也有上限", () => {
+    const at = (worn: Worn, temp: number) => gearWarmth(wearing(worn).bag, temp, true, worn);
+    const cold = -20;
+    const hot = 45;
+    expect(at({ top: "furCoat" }, cold)).toBe(2);
+    expect(at({ top: "jadeCoat" }, cold)).toBe(4);
+    expect(at({ left: "warmer" }, cold)).toBe(3);
+    expect(at({ left: "warmer", right: "warmer" }, cold)).toBe(3);
+    expect(at({ top: "linen" }, hot)).toBe(-2);
+    expect(at({ top: "iceShirt" }, hot)).toBe(-4);
+    expect([at({ top: "furCoat", left: "warmer" }, hot), at({ top: "linen" }, cold)]).toEqual([0, 0]);
+    expect(at({ cloak: "cloak", top: "jadeCoat", left: "warmer" }, cold)).toBe(WARMTH_CAP);
+    expect(at({ cloak: "mantle", top: "iceShirt" }, hot)).toBe(-COOLING_CAP);
+    expect(at({ top: "jadeCoat" }, BALANCE.coldBelow - 1)).toBe(1);
+  });
+
+  it("灯盔挂灯腾出一只手，但照得近 1 格；摘了灯盔，灯回到手里", () => {
+    const s = inCave({ lamp: 1, oil: 2, lampHelm: 1 }, { head: "lampHelm", left: "lamp" });
+    const hung = step(s, { type: "equip", slot: "hook", item: "lamp" }).state;
+    expect(hung.story!.worn).toEqual({ head: "lampHelm", hook: "lamp" });
+    expect(lampLit(hung)).toBe(true);
+    expect(rulesOf(hung).sightLit).toBe(rulesOf(s).sightLit - 1);
+    expect(visibleCells(hung).length).toBeLessThan(visibleCells(s).length);
+    const off = step(hung, { type: "equip", slot: "head", item: null }).state;
+    expect(off.story!.worn).toEqual({ left: "lamp" });
+    expect(step(inCave({ lamp: 1 }, {}), { type: "equip", slot: "hook", item: "lamp" }).events[0]).toMatchObject({ type: "rejected" });
+    expect(dress(makeBag({ lamp: 1, lampHelm: 1, hat: 1 }))).toEqual({ head: "lampHelm", hook: "lamp" });
+  });
+
+  it("背架能多背，换下来装不下就换不了", () => {
+    expect(capacity({ back: "frame" })).toEqual({ weight: 22, slots: 16 });
+    expect(capacity({ back: "strap" })).toEqual({ weight: BALANCE.maxWeight, slots: BALANCE.maxSlots });
+    expect(rulesOf(wearing({ back: "frame" })).freeLoadRatio).toBe(rulesOf(wearing({ back: "strap" })).freeLoadRatio);
+    const loaded = inCave({ frame: 1, ration: 5 * ITEMS.ration.stack, wax: 6 * ITEMS.wax.stack, moss: 4 * ITEMS.moss.stack }, { back: "frame" });
+    expect(bagSlots(loaded.bag, loaded.story!.worn)).toBeGreaterThan(BALANCE.maxSlots);
+    expect(fits(loaded.bag, loaded.story!.worn)).toBe(true);
+    expect(step(loaded, { type: "equip", slot: "back", item: null }).events[0]).toEqual({ type: "rejected", reason: "tooHeavy" });
+  });
+
+  it("下一档只列要升级的那件已经有了的配方", () => {
+    const next = (slot: Parameters<typeof nextTiers>[0], ...owned: string[]) => nextTiers(slot, (id) => owned.includes(id)).map((r) => r.id);
+    expect(next("shoes")).toEqual(["boots"]);
+    expect(next("shoes", "boots")).toEqual(["cramponBoots"]);
+    expect(next("shoes", "cramponBoots")).toEqual([]);
+    expect(next("top")).toEqual(["linen", "furCoat"]);
+    expect(next("top", "furCoat")).toEqual(["linen", "jadeCoat"]);
+    expect(next("back", "rig")).not.toContain("strap");
+  });
+});
+
 describe("火塘里换装和拼拆", () => {
   it("从仓库里拿来穿，换下来的放回仓库；卸下的放进背包", () => {
     const s = hub({ stash: { cloak: 1, mantle: 1 } });
@@ -129,7 +228,7 @@ describe("火塘里换装和拼拆", () => {
 
 describe("旧存档升级到装备版", () => {
   const dir = new URL("./fixtures/saves/", import.meta.url);
-  const old = readdirSync(dir).filter((n) => /^story-v[12]-/.test(n));
+  const old = readdirSync(dir).filter((n) => /^story-v[123]-/.test(n));
 
   const load = (name: string) => {
     const store = memory();

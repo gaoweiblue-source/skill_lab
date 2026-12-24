@@ -1095,7 +1095,6 @@ em {
 .slot i {
   width: calc(24 * var(--u));
   height: calc(24 * var(--u));
-  background: #332a38;
 }
 .doll [data-slot="head"] {
   grid-area: head;
@@ -1129,6 +1128,43 @@ em {
   padding: 0;
   min-height: max(calc(18 * var(--u)), 24px);
   white-space: nowrap;
+}
+.doll .slot {
+  position: relative;
+}
+.slot .hung {
+  position: absolute;
+  right: calc(1 * var(--u));
+  bottom: calc(1 * var(--u));
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+}
+.equip h4 {
+  font-weight: normal;
+  color: var(--amber);
+}
+.more {
+  position: sticky;
+  bottom: calc(-8 * var(--u));
+  height: 0;
+  margin-top: calc(-6 * var(--u));
+}
+.more span {
+  position: absolute;
+  right: calc(-10 * var(--u));
+  bottom: 0;
+  left: calc(-10 * var(--u));
+  padding: calc(12 * var(--u)) 0 calc(2 * var(--u));
+  text-align: center;
+  color: var(--amber);
+  background: linear-gradient(transparent, var(--panel) 65%);
+  pointer-events: none;
+}
+.gear-options .missing {
+  white-space: nowrap;
+}
+.equip-dialog {
+  scroll-padding-bottom: calc(24 * var(--u));
 }
 .wearing {
   display: flex;

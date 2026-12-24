@@ -482,6 +482,8 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
           { item: "iron", count: 1, at: "near" },
           { item: "fossil", count: 1 },
           { item: "coin", count: 1 },
+          // 排在最后，不挪动前面几样的位置。
+          { item: "opal", count: 1 },
         ],
       }),
       hot(44, {

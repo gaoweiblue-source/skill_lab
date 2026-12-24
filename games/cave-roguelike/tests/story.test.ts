@@ -44,8 +44,8 @@ const stepsOf = (item: ItemId): ItemId[] => {
 };
 
 describe("拼合", () => {
-  it("23 个配方都能从基础物资和洞里捡得到的东西拼出来", () => {
-    expect(RECIPES).toHaveLength(23);
+  it("37 个配方都能从基础物资和洞里捡得到的东西拼出来", () => {
+    expect(RECIPES).toHaveLength(37);
     const have = new Set<ItemId>([...SUPPLY_IDS, "emptyBag"]);
     for (const c of CHAPTER_IDS) for (const f of floorsOf(c)) for (const p of f.piles) have.add(p.item);
     for (let i = 0; i < RECIPES.length; i++) for (const r of RECIPES) if (have.has(r.a) && have.has(r.b)) have.add(r.id);
@@ -106,7 +106,7 @@ describe("固定地图", () => {
         ],
         "hot": [
           "5a6694b8",
-          "b34b3ed3",
+          "831234e9",
           "c53622e2",
         ],
         "ice": [
@@ -292,7 +292,7 @@ describe("故事存档", () => {
     const dir = new URL("./fixtures/saves/", import.meta.url);
     const names = readdirSync(dir).filter((n) => n.startsWith("story-v"));
     expect(names.length).toBeGreaterThanOrEqual(3);
-    for (const v of [1, 2, 3]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
+    for (const v of [1, 2, 3, 4]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
     for (const name of names) {
       const store = memory();
       for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, string>)) store.setItem(k, v);

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { bagCells, bagScore, bagSlots, bagWeight, carried } from "../core/bag";
-import { equip } from "../core/equip";
+import { bagCells, bagScore, bagSlots, bagWeight, capacity, carried, withItem } from "../core/bag";
+import { equip, fitsIn } from "../core/equip";
 import { campDelta, canBurn, fuelOf, canCamp, canPitch, canUnroll } from "../core/game";
 import { canUse } from "../core/use";
 import { beastTooClose } from "../core/dangers";
@@ -36,9 +36,9 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
   return (
     <Dialog title="背包" onClose={close}>
       {worn && <Wearing worn={worn} onOpen={() => setPanel("gear")} />}
-      <BagGrid story={!!run.story} bag={shown} selected={item} onSelect={setPicked} />
-      <Meter label="负重" value={bagWeight(run.bag, worn)} max={BALANCE.maxWeight} unit="kg" />
-      <Meter label="格子" value={bagSlots(run.bag, worn)} max={BALANCE.maxSlots} unit="格" />
+      <BagGrid story={!!run.story} bag={shown} max={capacity(worn).slots} selected={item} onSelect={setPicked} />
+      <Meter label="负重" value={bagWeight(run.bag, worn)} max={capacity(worn).weight} unit="kg" />
+      <Meter label="格子" value={bagSlots(run.bag, worn)} max={capacity(worn).slots} unit="格" />
       <div className="detail">
         {item ? (
           <>
@@ -84,6 +84,9 @@ function GearPanel({ run, close }: { run: GameState; close: () => void }) {
       note={canCamp(run) ? undefined : "这里腾不开手，换一块空地再换装备。"}
       blocked={(slot, item) => (equip(run.bag, worn, slot, item) === "tooHeavy" ? "换下来的背包装不下，先丢点东西。" : null)}
       onWear={(slot, item) => act({ type: "equip", slot, item })}
+      count={(id) => run.bag[id]}
+      blockedMake={(r) => (fitsIn(run, withItem(withItem(withItem(run.bag, r.a, -1), r.b, -1), r.id, 1)) ? null : "拼好了也装不下，先丢点东西。")}
+      onMake={(r) => act({ type: "combine", a: r.a, b: r.b })}
       onClose={close}
     />
   );

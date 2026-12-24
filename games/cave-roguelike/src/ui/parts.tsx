@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bagCells } from "../core/bag";
 import type { Stat } from "../core/types";
 import { BALANCE } from "../data/balance";
@@ -31,7 +31,7 @@ export function Meter({ label, value, max, unit }: { label: string; value: numbe
   );
 }
 
-export function BagGrid({ bag, selected, onSelect, story }: { bag: Bag; story?: boolean; selected?: ItemId | null; onSelect: (item: ItemId) => void }) {
+export function BagGrid({ bag, selected, onSelect, story, max = BALANCE.maxSlots }: { bag: Bag; story?: boolean; selected?: ItemId | null; onSelect: (item: ItemId) => void; max?: number }) {
   const cells = bagCells(bag);
   const used = cells.reduce((sum, c) => sum + c.slots, 0);
   return (
@@ -54,17 +54,17 @@ export function BagGrid({ bag, selected, onSelect, story }: { bag: Bag; story?: 
           </button>
         );
       })}
-      {Array.from({ length: Math.max(0, BALANCE.maxSlots - used) }, (_, i) => (
+      {Array.from({ length: Math.max(0, max - used) }, (_, i) => (
         <span key={`empty-${i}`} className="cell empty" />
       ))}
     </div>
   );
 }
 
-export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+export function Dialog({ title, children, onClose, wide, className }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean; className?: string }) {
   return (
     <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
-      <section className={wide ? "panel dialog broad" : "panel dialog"} role="dialog" aria-label={title}>
+      <section className={["panel dialog", wide && "broad", className].filter(Boolean).join(" ")} role="dialog" aria-label={title}>
         <h2>
           {title}
           {onClose && (
@@ -75,6 +75,35 @@ export function Dialog({ title, children, onClose, wide }: { title: string; chil
         </h2>
         {children}
       </section>
+    </div>
+  );
+}
+
+/** 放在能滚动的面板最后：下面还有没露出来的内容时，贴着底边提示一下。 */
+export function MoreBelow() {
+  const mark = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const box = mark.current!.parentElement!;
+    const check = () => setMore(box.scrollHeight - box.clientHeight - box.scrollTop > 4);
+    const resize = new ResizeObserver(check);
+    const watch = () => {
+      for (const child of [box, ...box.children]) resize.observe(child);
+      check();
+    };
+    const change = new MutationObserver(watch);
+    change.observe(box, { childList: true, subtree: true });
+    box.addEventListener("scroll", check, { passive: true });
+    watch();
+    return () => {
+      resize.disconnect();
+      change.disconnect();
+      box.removeEventListener("scroll", check);
+    };
+  }, []);
+  return (
+    <div ref={mark} className="more" data-more={more} aria-hidden>
+      {more && <span>▼ 下面还有</span>}
     </div>
   );
 }
