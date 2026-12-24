@@ -6,7 +6,7 @@ export const SPEAKERS: Record<Speaker, string> = { narrator: "", tang: "阿棠",
 export type Line = readonly [who: Speaker, text: string];
 
 /** 对话和选项的名字会写进存档，发布后不能改。排在前面的先放。 */
-export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two"] as const;
+export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two", "rift-open", "rift-done", "letter-done"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
 export interface Option {
@@ -18,6 +18,8 @@ export interface Option {
 export interface Scene {
   title: string;
   lines: readonly Line[];
+  /** 接在 lines 后面，按 of 那段对话里选过的话放。 */
+  recall?: { of: SceneId; lines: Readonly<Record<string, readonly Line[]>> };
   /** 说完 lines 之后由玩家选一样，接着放那一样的话，最后放 coda。跳过也要停在这里选。 */
   choice?: { ask: string; options: readonly Option[]; coda: readonly Line[] };
   /** 听完就学会。 */
@@ -125,7 +127,7 @@ export const SCENES: Record<SceneId, Scene> = {
       ],
       coda: [
         ["lu", "营地再往下有道裂谷，一头是冰，一头是火。我只在边上站过一回。"],
-        ["narrator", "第四章“裂谷”还在路上。存档会留着，等新版本出来，从这里接着走。"],
+        ["narrator", "阿棠把灯擦干净，搁在火塘边。风从洞口吹进来，一阵凉，一阵热。"],
       ],
     },
   },
@@ -144,13 +146,64 @@ export const SCENES: Record<SceneId, Scene> = {
       ["narrator", "底下写着：“冷热相济，灯乃不死。”边上有人用炭笔加了个问号，是老岑的字。"],
     ],
   },
+  "rift-open": {
+    title: "第四章：裂谷",
+    lines: [
+      ["lu", "裂谷一头是冰，一头是火，走几十步就得换一身。斗篷和披风都带上，少一件都要命。"],
+      ["lu", "这两张兽皮拿去，再缝一件斗篷。老岑这盏灯，我拿铁皮箍上了，可还是漏风，点不住。"],
+      ["tang", "把灯带上。他从不离手的，该还给他。"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [["tang", "信也写好了，没封口。他要是不在，你就压在他找得着的地方。"]],
+        hide: [["tang", "你还有话没跟我说。不急，先回来，再说。"]],
+      },
+    },
+    gives: { cenLamp: 1, hide: 2 },
+  },
+  "rift-done": {
+    title: "灰是热的",
+    lines: [
+      ["tang", "灰还是热的？……那他还活着。他就在下面。"],
+      ["narrator", "三张残页拼到了一起。最后一页写着：“留大半于山，取一粒于灯。山不冷，火不熄。”"],
+      ["lu", "裂谷底下就是火心。我在洞里干了一辈子，没见谁走到过。"],
+      ["narrator", "第五章“火心”还在路上。存档会留着，等新版本出来，从这里接着走。"],
+    ],
+  },
+  "letter-done": {
+    title: "没写完的信",
+    lines: [
+      ["narrator", "信只有半张：“阿棠，手指不是冻掉的。是我伸进火里，想试试能不能只取一粒。”"],
+      ["tang", "……他跟我说是冻的。八年了，这个骗子。"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [
+          ["narrator", "你告诉她，石龛里现在压着的，是她写的那封。"],
+          ["tang", "那他一回头就能看见。好。"],
+        ],
+        hide: [
+          ["narrator", "你掏出那张藏了一路的字条，一起递给她：“火心在缩。”"],
+          ["tang", "我早猜到了。下回别一个人揣着，沉。"],
+        ],
+      },
+    },
+  },
+};
+
+/** 这段对话在选择之前要放的话，算上从前选过的。 */
+export const linesOf = (id: SceneId, choices: Partial<Record<SceneId, string>>): readonly Line[] => {
+  const { lines, recall } = SCENES[id];
+  return recall ? [...lines, ...(recall.lines[choices[recall.of] ?? ""] ?? [])] : lines;
 };
 
 /** 阿棠在火塘边随口说的话。 */
 export const TANG = {
   first: "洞里黑，灯别忘了。觉得不对就往回走。",
   points: "走过一趟，你和从前不一样了。想想自己哪里长进了。",
-  end: { tell: "信我写好了，压在灯底下。后面的路一通，你就捎去。", hide: "那盏灯我擦过了。灯芯是新的，他走的时候不慌。" } as Record<string, string>,
+  end: { tell: "灰是热的，我就等得住。灯你留着，替他点着。", hide: "他还活着，对吧？这回你没先看火，我信。" } as Record<string, string>,
   rest: "后面的路还没通。想回去捡点东西也行，旧路都认得你。",
 };
 /** 鲁大拆东西时说的话。 */
@@ -160,4 +213,4 @@ export const LUDA = {
   done: ["咔哒一声，两件都是好的。", "这活儿做得结实，拆着费劲。", "拆开容易，记得你当初是怎么拼的。"],
 };
 /** 已经做完的章节之后还没有新内容时，火塘页顶上的话。 */
-export const TO_BE_CONTINUED = "前三章走完了。第四章还在路上。";
+export const TO_BE_CONTINUED = "前四章走完了。第五章还在路上。";

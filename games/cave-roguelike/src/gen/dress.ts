@@ -6,6 +6,16 @@ import type { Place, StoryLayer } from "../data/story";
 const NEAR = 3;
 const SIDE = 7;
 
+/** 一头冷一头热的层：离目标越近，气温越接近 tempTo。不抽随机数。 */
+function slope(floor: Floor, { temp, tempTo }: StoryLayer, goal: number): number[] {
+  if (tempTo === undefined) return floor.temps;
+  return floor.temps.map((t, p) => {
+    const near = distance(p, floor.up);
+    // 加 0 把 -0 变成 0，否则存成 JSON 再读回来会不一致。
+    return Math.round((t + ((tempTo - temp) * near) / (near + distance(p, goal))) * 10) / 10 + 0;
+  });
+}
+
 /** 在生成好的一层里摆上故事内容。用单独的随机数，不影响地图本身。 */
 export function dress(floor: Floor, layer: StoryLayer, rng: Rng, goal: number): Floor {
   const open = (p: number) => floor.tiles[p] !== "#";
@@ -49,5 +59,5 @@ export function dress(floor: Floor, layer: StoryLayer, rng: Rng, goal: number): 
       return { pos, item, count: 1 };
     }),
   );
-  return { ...floor, piles: [...floor.piles, ...piles], spots };
+  return { ...floor, temps: slope(floor, layer, goal), piles: [...floor.piles, ...piles], spots };
 }

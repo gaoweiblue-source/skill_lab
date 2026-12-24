@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { SCENES, SPEAKERS, type Line, type Option, type SceneId } from "../data/scenes";
+import { linesOf, SCENES, SPEAKERS, type Line, type Option, type SceneId } from "../data/scenes";
 import { PORTRAITS } from "../render/story-art";
 import { spriteUrl } from "../render/sprite-url";
 
-/** 底部的对话框。点哪里都是继续，随时能跳过；有选择的地方，跳过会停下来等玩家选。chosen：重看时直接放当时选的那一段。 */
-export function Talk({ id, chosen, onDone }: { id: SceneId; chosen?: string; onDone: (picked?: string) => void }) {
-  const { lines: opening, choice } = SCENES[id];
+/** 底部的对话框。点哪里都是继续，随时能跳过；有选择的地方，跳过会停下来等玩家选。chosen：重看时直接放当时选的那一段。choices：从前的选择，有些话跟着它变。 */
+export function Talk({ id, chosen, choices, onDone }: { id: SceneId; chosen?: string; choices: Partial<Record<SceneId, string>>; onDone: (picked?: string) => void }) {
+  const { choice } = SCENES[id];
+  const opening = linesOf(id, choices);
   const [picked, setPicked] = useState<Option | undefined>(() => choice?.options.find((o) => o.id === chosen));
   const [page, setPage] = useState(0);
   const lines: readonly Line[] = picked ? [...opening, ...picked.lines, ...choice!.coda] : opening;

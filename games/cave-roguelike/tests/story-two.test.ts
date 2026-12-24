@@ -3,24 +3,25 @@ import { describe, expect, it } from "vitest";
 import { cuesOf } from "../src/audio/cues";
 import { SOUNDS } from "../src/audio/sounds";
 import { bagSlots, gearWarmth } from "../src/core/bag";
-import { dress } from "../src/core/equip";
+import { dress, nextTiers } from "../src/core/equip";
 import { at } from "../src/core/grid";
 import { step } from "../src/core/game";
 import { allot, canTake, combineAtHub, currentChapter, depart, hasSplitter, hear, isOpen, nextScene, NEW_STORY, partsOf, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
+import { makeFloor } from "../src/core/floors";
 import { effectOf } from "../src/core/sites";
 import { rulesOf } from "../src/core/rules";
 import type { Beast, GameState, Site, Spot } from "../src/core/types";
 import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
 import { kindOf, RECIPES, SUPPLY_IDS } from "../src/data/recipes";
-import { SCENE_IDS, SCENES } from "../src/data/scenes";
+import { linesOf, SCENE_IDS, SCENES } from "../src/data/scenes";
 import { SITES } from "../src/data/sites";
-import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../src/data/story";
+import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../src/data/story";
 import { ATTR_MAX, GEAR, NO_ATTRS } from "../src/data/story-rules";
 import { loadStory, saveStory, saveTrip, STORY_KEY, STORY_RUN_KEY, STORY_VERSION } from "../src/save/story";
 import { nextTip } from "../src/ui/guide";
 import { describe as describeEvent } from "../src/ui/messages";
-import { playStory } from "../tools/story-bot";
-import { HOT_PACK, ICE_PACK, storyAt } from "../tools/story-packs";
+import { playStory, type StoryBotOptions } from "../tools/story-bot";
+import { HOT_PACK, ICE_PACK, RIFT_PACK, storyAt } from "../tools/story-packs";
 import { memory, room, stateIn } from "./helpers";
 
 const inStory = (bag: Partial<Bag>, patch: { floor?: Parameters<typeof room>[0]; run?: Partial<GameState>; chapter?: ChapterId } = {}): GameState => {
@@ -221,7 +222,7 @@ describe("支线", () => {
   });
 
   it("每章的支线：侧室里的残页和工具箱；鲁大倒下时自己退回去，不掉在包里", () => {
-    expect((["prologue", "echo", "ice", "hot"] as const).map(sidesOf)).toEqual([[], ["echo-page"], ["ice-box"], ["hot-page"]]);
+    expect(CHAPTER_IDS.map(sidesOf)).toEqual([[], ["echo-page"], ["ice-box"], ["hot-page"], ["rift-niche"]]);
     const run = depart(storyAt("ice"), "ice", makeBag({}), "carry", 1);
     const fell = settleTrip(storyAt("ice"), { ...run, status: "dead", bag: makeBag({ luda: 1, toolbox: 1, iron: 1 }) });
     expect(fell.lost!.items).toEqual({ toolbox: 1, iron: 1 });
@@ -348,4 +349,97 @@ describe("第二、三章走得完", () => {
     for (const id of ALL_ITEM_IDS) expect(ITEMS[id].name && ITEMS[id].desc, id).toBeTruthy();
     expect(canTake(NEW_STORY, STANDARD_PACK)).toBe(true);
   });
+});
+
+describe("第四章", () => {
+  const story = storyAt("rift");
+
+  it("开场给老岑的灯和两张兽皮；说的话跟着上一章的选择变", () => {
+    const at = (picked: string): Story => ({ ...story, stash: { mantle: 1 }, scenes: SCENE_IDS.slice(0, SCENE_IDS.indexOf("rift-open")), choices: { "hot-done": picked } });
+    for (const picked of ["tell", "hide"]) {
+      expect(nextScene(at(picked))).toBe("rift-open");
+      expect(hear(at(picked), "rift-open").stash).toEqual({ mantle: 1, cenLamp: 1, hide: 2 });
+    }
+    for (const id of ["rift-open", "letter-done"] as const) {
+      const [told, hid] = ["tell", "hide"].map((picked) => linesOf(id, { "hot-done": picked }));
+      expect(told).not.toEqual(hid);
+      expect(told.length).toBeGreaterThan(SCENES[id].lines.length);
+      expect(linesOf(id, {})).toEqual(SCENES[id].lines);
+    }
+  });
+
+  it("第三层从入口的冷一路变到目标处的热，别的层不受影响", () => {
+    const run = depart(story, "rift", makeBag({}), "slope", 1);
+    const floor = makeFloor(run, 3);
+    const goal = floor.spots!.find((o) => o.id === "rift-cen")!.pos;
+    expect(floor.temps[floor.up]).toBeLessThan(0);
+    expect(floor.temps[goal]).toBeGreaterThan(34);
+    expect(JSON.parse(JSON.stringify(floor.temps))).toEqual(floor.temps);
+    expect(Math.max(...makeFloor(run, 1).temps)).toBeLessThan(0);
+  });
+
+  it("老岑的灯和不灭灯丢不掉；鲁大拆开还是那盏灯", () => {
+    for (const item of ["cenLamp", "undying"] as const) expect(step(inStory({ [item]: 1 }), { type: "drop", item }).events).toEqual([{ type: "rejected", reason: "plotItem" }]);
+    expect((splitAtHub({ ...story, stash: { undying: 1 } }, "undying") as Story).stash).toEqual({ cenLamp: 1, shade: 1 });
+    const run = depart(story, "rift", makeBag({ cenLamp: 1 }), "fall", 1);
+    expect(settleTrip(story, { ...run, status: "dead", causes: ["water"] }).stash.cenLamp).toBe(1);
+    expect(settleTrip(story, { ...run, status: "dead", causes: ["water"], bag: makeBag({ undying: 1 }) }).stash).toMatchObject({ undying: 1 });
+  });
+
+  it("老岑的灯到手之前，装备页不提不灭灯", () => {
+    const made = (...have: ItemId[]) => nextTiers("left", (id) => have.includes(id)).map((r) => r.id);
+    expect(made("lamp", "pearl", "opal")).not.toContain("undying");
+    expect(made("lamp", "cenLamp")).toContain("undying");
+  });
+
+  it("只有不灭灯过得了风口；拿在手里照 5 格，一瓶油烧四倍久", () => {
+    const standing = (bag: Partial<Bag>) => inStory(bag, { floor: { spots: [{ id: "rift-wind", pos: at(5, 5) }] }, run: { pos: at(5, 5) }, chapter: "rift" });
+    expect(step(standing({ everLamp: 1, cenLamp: 1 }), { type: "visit" }).events).toEqual([{ type: "rejected", reason: "needTool" }]);
+    const passed = step(standing({ undying: 1 }), { type: "visit" }).state;
+    expect(passed.story!.done).toContain("rift-wind");
+    expect(passed.bag.undying).toBe(1);
+    expect(rulesOf(passed)).toMatchObject({ sightLit: GEAR.minerSight, sightDark: GEAR.glowSight, oilSteps: 600 });
+  });
+
+  it("第四版停在第三章结束的存档：直接放第四章开场，缝好斗篷就能带齐", () => {
+    const store = memory();
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL("./fixtures/saves/story-v4-hot-done.json", import.meta.url), "utf8")) as Record<string, string>)) store.setItem(k, v);
+    const { story: old, issue } = loadStory(store);
+    expect(issue).toBeNull();
+    expect([nextScene(old), currentChapter(old)]).toEqual(["rift-open", "rift"]);
+    const sewn = (combineAtHub(hear(old, "rift-open"), "hide", "hide") as { story: Story }).story;
+    expect(trimPack(sewn, RIFT_PACK)).toEqual(RIFT_PACK);
+  });
+
+  it("预期属性过得去，不加点也有机会，少带一件外衣明显更难", () => {
+    const rate = (from: Story, bag: Bag, games = 150) =>
+      Array.from({ length: games }, (_, i) => playStory(from, "rift", bag, (i + 1) * 7919, { loot: i % 2 === 1, swap: true, craft: ["waxBrick", "salve"] }, 0.06).state).filter((s) => s.status === "escaped" && s.bag.pageThree > 0).length / games;
+    expect(canTake(story, RIFT_PACK)).toBe(true);
+    const expected = rate(story, RIFT_PACK);
+    expect(expected).toBeGreaterThanOrEqual(0.75);
+    expect(expected).toBeLessThanOrEqual(0.95);
+    expect(rate({ ...story, attrs: NO_ATTRS }, RIFT_PACK)).toBeGreaterThan(0.4);
+    for (const coat of ["cloak", "mantle"] as const) expect(rate(story, { ...RIFT_PACK, [coat]: 0 }), coat).toBeLessThan(expected - 0.08);
+  }, 400_000);
+
+  it("机器人能把信也带回来；路上每件事都有话说、有声音", () => {
+    const opts: StoryBotOptions = { sides: true, swap: true };
+    const luck = Array.from({ length: 60 }, (_, i) => i + 1).find((n) => {
+      const { state } = playStory(story, "rift", RIFT_PACK, n, opts);
+      return state.status === "escaped" && state.bag.letter > 0 && state.bag.pageThree > 0;
+    })!;
+    expect(luck).toBeDefined();
+    let state = depart(story, "rift", RIFT_PACK, "talk", luck);
+    const heard = new Set<string>();
+    for (const action of playStory(story, "rift", RIFT_PACK, luck, opts).actions) {
+      const next = step(state, action);
+      for (const e of next.events) if (!["moved", "died", "escaped", "phantom", "phantomGone"].includes(e.type)) expect(describeEvent(e)?.text ?? "", e.type).not.toMatch(/undefined|遗物/);
+      for (const c of cuesOf(state, next.state, next.events)) heard.add(c.id);
+      expect(nextTip(next.state, [])?.text ?? "").not.toMatch(/遗物|算分/);
+      state = next.state;
+    }
+    for (const id of heard) expect(id in SOUNDS, id).toBe(true);
+    for (const id of ["craft", "lampOn", "relic"]) expect(heard).toContain(id);
+    expect(settleTrip(story, state).points).toBe(story.points + 2);
+  }, 120_000);
 });

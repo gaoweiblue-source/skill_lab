@@ -9,7 +9,7 @@ import { keyboard, touch, type Hands } from "./driver";
 
 const DIR = "tests/fixtures/saves";
 /** 之前几版游戏在浏览器里留下的存档。 */
-const OLD = readdirSync(DIR).filter((n) => /^story-v[123]-/.test(n));
+const OLD = readdirSync(DIR).filter((n) => /^story-v[1234]-/.test(n));
 const fixture = (name: string) => JSON.parse(readFileSync(`${DIR}/${name}`, "utf8")) as Record<string, string>;
 
 const SCREENS = [

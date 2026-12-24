@@ -255,6 +255,42 @@ kkkkkkkkkkkkkkkk
 ................
 ................`);
 
+const WIND = art(`
+................
+..kkkkkkkkkkkk..
+.kBb00000000oRk.
+.kbcc000000yo9k.
+kBb00cc00yy00oRk
+kbccc00cy00yyo9k
+kb000cc0kk00000k
+kBcc000kwYk0yyRk
+kb00ccckYykoo00k
+kbccc000kk00yyok
+kB000ccy00oo00Rk
+kbccc00cyy00oo9k
+.kb00cc000yy0ok.
+.kBcc0000000o9k.
+..kkkkkkkkkkkk..
+................`);
+
+const LAST_CAMP = art(`
+................
+................
+................
+..kkkkkkkkkkkk..
+.kR99R9999R99Rk.
+.k9RRR9RR9RRR9k.
+.kRR8R9RR9R8RRk.
+.k8RRkkkkkkRR8k.
+.kkkkk.kk.kkkkk.
+.....kkWgkk.....
+....kWgkkgWk....
+...kgGkoYkGgk...
+...kkkGogGkkk...
+.....kgGGgk.....
+.....kkkkkk.....
+................`);
+
 const ICE_PRINT = CHEST.map((row, y) => (y < 13 ? ".".repeat(16) : row.replaceAll("k", "b")));
 
 const LU = art(`
@@ -312,12 +348,19 @@ export const SPOT_ART: Record<SpotId, Art> = {
   "hot-rubble": RUBBLE,
   "hot-mark": SLAB,
   "hot-camp": OLD_CAMP,
+  "rift-mark": SLAB,
+  "rift-note": NOTE,
+  "rift-lamps": NOTE,
+  "rift-niche": NICHE_PAGE,
+  "rift-wind": WIND,
+  "rift-line": SLAB,
+  "rift-cen": LAST_CAMP,
   // 和主角的外套同色，一眼认得出是自己的包。
   lost: recolor(SITE_ART.pack[0], { 4: "e", 3: "E", t: "Y" }),
 };
 
 /** 东西拿走以后的样子；没写的保持原样。 */
-export const TAKEN_ART: Partial<Record<SpotId, Art>> = { "echo-page": NICHE, "hot-page": NICHE, "ice-box": ICE_PRINT, "ice-luda": OPENED };
+export const TAKEN_ART: Partial<Record<SpotId, Art>> = { "echo-page": NICHE, "hot-page": NICHE, "rift-niche": NICHE, "ice-box": ICE_PRINT, "ice-luda": OPENED };
 
 /** 对话头像，24 × 24。旁白没有头像。 */
 export const PORTRAITS: Record<Exclude<Speaker, "narrator">, Art> = {

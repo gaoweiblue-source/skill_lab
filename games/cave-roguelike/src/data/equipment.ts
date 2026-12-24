@@ -30,7 +30,7 @@ export const SLOT_ABOUT: Record<Slot, string> = {
   back: "背得动，带得下",
 };
 
-export const LAMP_IDS: readonly ItemId[] = ["lamp", "minerLamp", "everLamp"];
+export const LAMP_IDS: readonly ItemId[] = ["lamp", "minerLamp", "everLamp", "undying"];
 /** 带灯钩的头盔。 */
 export const HOOK_HELMET: ItemId = "lampHelm";
 
@@ -51,6 +51,7 @@ export const GEAR_SLOTS: Partial<Record<ItemId, readonly Slot[]>> = {
   lamp: LAMP_SLOTS,
   minerLamp: LAMP_SLOTS,
   everLamp: LAMP_SLOTS,
+  undying: LAMP_SLOTS,
   grapple: HANDS,
   pick: HANDS,
   staff: HANDS,

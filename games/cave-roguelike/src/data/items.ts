@@ -73,6 +73,11 @@ export const STORY_ITEM_IDS = [
   "boots",
   "cramponBoots",
   "frame",
+  "cenLamp",
+  "shade",
+  "undying",
+  "pageThree",
+  "letter",
 ] as const;
 
 export const ALL_ITEM_IDS = [...ITEM_IDS, ...STORY_ITEM_IDS] as const;
@@ -162,6 +167,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   boots: { name: "皮靴", weight: 0.8, slots: 1, stack: 1, packMax: 0, desc: "穿上后，扎营后多走 40 步才开始累" },
   cramponBoots: { name: "冰爪靴", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "扎营后多走 40 步才开始累；薄冰能承 16 kg" },
   frame: { name: "背架", weight: 1.5, slots: 1, stack: 1, packMax: 0, desc: "背上后能带 16 格、22 kg，开始吃力的负重 +2.5 kg" },
+  cenLamp: { name: "老岑的灯", weight: 1, slots: 1, stack: 1, packMax: 0, desc: "裂口箍上了，还漏风，点不住。得给它配个罩子" },
+  shade: { name: "冰火罩", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "零件。一半凉一半烫，套在灯上才有用" },
+  undying: { name: "不灭灯", weight: 2, slots: 1, stack: 1, packMax: 0, desc: "风吹不灭。照 5 格，灯油能烧四倍久，没油也有微光" },
+  pageThree: { name: "《分火》残页三", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  letter: { name: "没写完的信", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
 };
 
 /** 故事里说法不一样的：换分的战利品是素材；灯和衣物要拿在手上、穿在身上才起作用。 */
@@ -175,6 +185,7 @@ export const STORY_DESC: Partial<Record<ItemId, string>> = {
   rig: "能过断崖；背上以后吃力负重 +2.5 kg，落石伤害减半",
   minerLamp: "拿在手里能照 5 格",
   everLamp: "拿在手里照 5 格，灯油多用一倍，没油也有微光",
+  undying: "风吹不灭，拿在手里照 5 格，灯油能烧四倍久",
   crystal: "素材。透亮，磨平了能聚光",
   coin: "素材。前人留下的，磨得发亮",
   fossil: "素材。很沉，比铁还硬",

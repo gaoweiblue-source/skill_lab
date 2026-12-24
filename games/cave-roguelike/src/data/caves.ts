@@ -71,6 +71,8 @@ export const CAVES: Record<CaveId, CaveDef> = {
 export interface LayerSpec {
   cave: CaveId;
   temp: number;
+  /** 写了就从入口的 temp 一路变到目标处的 tempTo。只在故事模式。 */
+  tempTo?: number;
   /** 最底层没有下行口。 */
   last: boolean;
   /** 目标处放遗物；故事模式的目标另行摆放。 */

@@ -20,15 +20,20 @@ function supplyOf(bag: Bag): Stats {
 /** 按各层平均温度估算四要素各能撑多少步：算上随身补给，不算扎营，负重按出发时计。 */
 export const estimateRange = (cave: CaveId, bag: Bag): Stats => estimateFor(Array.from({ length: LAYERS }, (_, i) => rogueLayer(cave, i + 1)), bag);
 
+/** 斗篷和披风都带着时，这个气温下该穿哪件。 */
+const suited = (bag: Bag, worn: Worn, temp: number): Worn => (bag.cloak && bag.mantle ? { ...worn, cloak: temp > B.hotAbove ? "mantle" : temp < B.coldBelow ? "cloak" : worn.cloak } : worn);
+
 export function estimateFor(layers: readonly LayerSpec[], bag: Bag, rules: Rules = BASE, worn?: Worn): Stats {
   const load = bagWeight(bag, worn);
   const oilSteps = hasLamp(bag, worn) ? bag.oil * rules.oilSteps : 0;
+  // 一头冷一头热的层算两半；斗篷和披风都带着时，按到了地方会换上合适的那件算。
+  const stretches = layers.flatMap(({ cave, temp, tempTo }, i) => (tempTo === undefined ? [temp, temp] : [temp, tempTo]).map((t) => ({ cave, temp: t, layer: i + 1, worn: worn && suited(bag, worn, t) })));
   const costAt = (stat: Stat, walked: number) =>
-    layers.reduce(
-      (sum, { cave, temp }, i) =>
-        sum + stepCost({ temp: temp + gearWarmth(bag, temp, rules.oneCoat, worn), load, sinceRest: walked, lit: walked < oilSteps, layer: i + 1, gloom: CAVES[cave].gloom, rules })[stat],
+    stretches.reduce(
+      (sum, { cave, temp, layer, worn: on }) =>
+        sum + stepCost({ temp: temp + gearWarmth(bag, temp, rules.oneCoat, on), load, sinceRest: walked, lit: walked < oilSteps, layer, gloom: CAVES[cave].gloom, rules })[stat],
       0,
-    ) / layers.length;
+    ) / stretches.length;
   const supply = supplyOf(bag);
   const reach = (stat: Stat) => {
     let left = B.statMax + supply[stat];

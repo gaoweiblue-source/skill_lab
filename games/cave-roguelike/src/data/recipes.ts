@@ -1,7 +1,7 @@
 import type { ItemId } from "./items";
 
 /** 名字会写进存档，发布后不能改。 */
-export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp", "cloak", "pick", "warmTent", "charm", "offering", "smoke", "coldWater", "mantle", "blast", "incense", "clearTea", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame"] as const;
+export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp", "cloak", "pick", "warmTent", "charm", "offering", "smoke", "coldWater", "mantle", "blast", "incense", "clearTea", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame", "shade", "undying"] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
 export interface Recipe {
@@ -54,6 +54,8 @@ export const RECIPES: readonly Recipe[] = [
   { id: "boots", a: "hide", b: "iron" },
   { id: "cramponBoots", a: "boots", b: "iron" },
   { id: "frame", a: "strap", b: "iron" },
+  { id: "shade", a: "pearl", b: "opal" },
+  { id: "undying", a: "cenLamp", b: "shade" },
 ];
 
 /** 线索里怎么形容另一半原料，不直接说名字。 */
@@ -92,6 +94,8 @@ export const TRAITS: Partial<Record<ItemId, string>> = {
   wraps: "缠在腿上",
   staff: "能拄着走",
   boots: "穿在脚上",
+  cenLamp: "裂过口",
+  shade: "半凉半烫",
 };
 
 /** 故事里各样东西的归类，决定失败时丢什么。 */
@@ -104,10 +108,12 @@ export const SUPPLY_IDS = ["tent", "lamp", "oil", "tinder", "wood", "ration", "w
 const KINDS: Partial<Record<ItemId, Kind>> = {
   ...Object.fromEntries([...SUPPLY_IDS, "emptyBag"].map((id) => [id, "supply"])),
   ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew", "smoke", "blast", "incense", "coldWater", "clearTea"].map((id) => [id, "made"])),
-  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame"].map((id) => [id, "gear"])),
-  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp"].map((id) => [id, "key"])),
+  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame", "cenLamp", "shade", "undying"].map((id) => [id, "gear"])),
+  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter"].map((id) => [id, "key"])),
   luda: "friend",
 };
 export const kindOf = (id: ItemId): Kind => KINDS[id] ?? "raw";
 /** 剧情要用的，不进仓库，也不能丢。 */
 export const isPlot = (id: ItemId): boolean => kindOf(id) === "key" || kindOf(id) === "friend";
+/** 丢了就再也走不下去的：剧情物品，和只有一盏、第四章非用不可的老岑的灯。 */
+export const isKept = (id: ItemId): boolean => isPlot(id) || id === "cenLamp" || id === "undying";

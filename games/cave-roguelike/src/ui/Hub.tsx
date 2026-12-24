@@ -120,7 +120,7 @@ export function Hub() {
           </div>
         </Dialog>
       )}
-      {scene && <Talk key={scene.id} id={scene.id} chosen={scene.replay ? story.choices[scene.id] : undefined} onDone={endScene} />}
+      {scene && <Talk key={scene.id} id={scene.id} choices={story.choices} chosen={scene.replay ? story.choices[scene.id] : undefined} onDone={endScene} />}
     </main>
   );
 }

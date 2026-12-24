@@ -44,10 +44,11 @@ const stepsOf = (item: ItemId): ItemId[] => {
 };
 
 describe("拼合", () => {
-  it("37 个配方都能从基础物资和洞里捡得到的东西拼出来", () => {
-    expect(RECIPES).toHaveLength(37);
+  it("39 个配方都能从基础物资、洞里捡得到的和鲁大给的东西拼出来", () => {
+    expect(RECIPES).toHaveLength(39);
     const have = new Set<ItemId>([...SUPPLY_IDS, "emptyBag"]);
     for (const c of CHAPTER_IDS) for (const f of floorsOf(c)) for (const p of f.piles) have.add(p.item);
+    for (const id of SCENE_IDS) for (const item of Object.keys(SCENES[id].gives ?? {}) as ItemId[]) have.add(item);
     for (let i = 0; i < RECIPES.length; i++) for (const r of RECIPES) if (have.has(r.a) && have.has(r.b)) have.add(r.id);
     expect(RECIPES.filter((r) => !have.has(r.id)).map((r) => r.id)).toEqual([]);
   });
@@ -117,6 +118,11 @@ describe("固定地图", () => {
         "prologue": [
           "164453e1",
         ],
+        "rift": [
+          "8e14886d",
+          "4b0b1ed6",
+          "49d39d6e",
+        ],
       }
     `);
   });
@@ -126,6 +132,7 @@ describe("固定地图", () => {
     for (const c of CHAPTER_IDS) {
       for (const id of SCENE_IDS) if (id.startsWith(c) && SCENES[id].teaches) known.add(SCENES[id].teaches);
       const got: ItemId[] = [];
+      for (const id of SCENE_IDS) if (id.startsWith(`${c}-`)) got.push(...(Object.entries(SCENES[id].gives ?? {}) as [ItemId, number][]).flatMap(([item, n]) => Array<ItemId>(n).fill(item)));
       let gates = 0;
       for (const f of floorsOf(c)) {
         const gate = f.spots!.find((o) => CHAPTERS[c].layers.some((l) => l.spots.some((s) => s.id === o.id && s.at === "goal")) && SPOTS[o.id].needs);
@@ -163,9 +170,9 @@ describe("文字", () => {
       for (const p of SPOTS[id].pages) expect(p.length, p).toBeLessThanOrEqual(60);
     }
     for (const id of SCENE_IDS) {
-      const { lines, choice } = SCENES[id];
+      const { lines, choice, recall } = SCENES[id];
       expect(lines.length).toBeLessThanOrEqual(4);
-      for (const [, text] of [...lines, ...(choice?.coda ?? []), ...(choice?.options.flatMap((o) => o.lines) ?? [])]) expect(text.length, text).toBeLessThanOrEqual(60);
+      for (const [, text] of [...lines, ...Object.values(recall?.lines ?? {}).flat(), ...(choice?.coda ?? []), ...(choice?.options.flatMap((o) => o.lines) ?? [])]) expect(text.length, text).toBeLessThanOrEqual(60);
     }
   });
 
@@ -234,7 +241,7 @@ describe("一趟的结算", () => {
     expect(canTake(NEW_STORY, STANDARD_PACK)).toBe(true);
     expect(canTake(NEW_STORY, makeBag({ grapple: 1 }))).toBe(false);
     expect(trimPack(NEW_STORY, makeBag({ water: 2, grapple: 1 }))).toEqual(makeBag({ water: 2 }));
-    expect(ALL_ITEM_IDS.filter((id) => kindOf(id) === "key")).toEqual(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp"]);
+    expect(ALL_ITEM_IDS.filter((id) => kindOf(id) === "key")).toEqual(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter"]);
   });
 });
 
@@ -292,7 +299,7 @@ describe("故事存档", () => {
     const dir = new URL("./fixtures/saves/", import.meta.url);
     const names = readdirSync(dir).filter((n) => n.startsWith("story-v"));
     expect(names.length).toBeGreaterThanOrEqual(3);
-    for (const v of [1, 2, 3, 4]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
+    for (const v of [1, 2, 3, 4, 5]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
     for (const name of names) {
       const store = memory();
       for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, string>)) store.setItem(k, v);
