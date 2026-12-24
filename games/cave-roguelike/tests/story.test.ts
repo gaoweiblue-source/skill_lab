@@ -10,7 +10,8 @@ import { BASE, rulesFor } from "../src/core/rules";
 import type { GameState } from "../src/core/types";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type ItemId } from "../src/data/items";
 import { kindOf, RECIPES, SUPPLY_IDS, TRAITS } from "../src/data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SCENE_IDS, SCENES, SPOT_IDS, SPOTS, type ChapterId } from "../src/data/story";
+import { CHAPTER_IDS, CHAPTERS, SPOT_IDS, SPOTS, type ChapterId } from "../src/data/story";
+import { SCENE_IDS, SCENES } from "../src/data/scenes";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS } from "../src/data/story-rules";
 import { eraseStory, finishTrip, loadStory, saveStory, saveTrip, STORY_BROKEN_KEY, STORY_KEY, STORY_RUN_KEY, STORY_VERSION } from "../src/save/story";
 import { loadProfile, loadRun, saveRun } from "../src/save/save";
@@ -23,7 +24,7 @@ import { memory, room, stateIn } from "./helpers";
 const NIGHT = { ...PACKS.守夜包, grapple: 1 };
 const AFTER: Story = { ...NEW_STORY, cleared: ["prologue"], points: 1, stash: { grapple: 1 }, scenes: ["opening"] };
 const floorsOf = (chapter: ChapterId) => {
-  const run = depart(AFTER, chapter, emptyBag(), "map", 1);
+  const run = depart({ ...AFTER, cleared: [...CHAPTER_IDS] }, chapter, emptyBag(), "map", 1);
   return CHAPTERS[chapter].layers.map((_, i) => makeFloor(run, i + 1));
 };
 const inStory = (bag: Partial<Record<ItemId, number>>, patch: Partial<GameState> = {}, spots: { id: (typeof SPOT_IDS)[number]; pos: number }[] = []) => {
@@ -31,9 +32,19 @@ const inStory = (bag: Partial<Record<ItemId, number>>, patch: Partial<GameState>
   return { ...base, story: { chapter: "prologue" as const, attrs: NO_ATTRS, taken: {}, recipes: [], done: [], maps: [], lost: null } };
 };
 
+/** 拼出它要用的全部素材，和要会的每一种拼法。 */
+const rawsOf = (item: ItemId): ItemId[] => {
+  const r = RECIPES.find((o) => o.id === item);
+  return r ? [...rawsOf(r.a), ...rawsOf(r.b)] : [item];
+};
+const stepsOf = (item: ItemId): ItemId[] => {
+  const r = RECIPES.find((o) => o.id === item);
+  return r ? [item, ...stepsOf(r.a), ...stepsOf(r.b)] : [];
+};
+
 describe("拼合", () => {
-  it("12 个配方都能从基础物资和洞里捡得到的东西拼出来", () => {
-    expect(RECIPES).toHaveLength(12);
+  it("23 个配方都能从基础物资和洞里捡得到的东西拼出来", () => {
+    expect(RECIPES).toHaveLength(23);
     const have = new Set<ItemId>([...SUPPLY_IDS, "emptyBag"]);
     for (const c of CHAPTER_IDS) for (const f of floorsOf(c)) for (const p of f.piles) have.add(p.item);
     for (let i = 0; i < RECIPES.length; i++) for (const r of RECIPES) if (have.has(r.a) && have.has(r.b)) have.add(r.id);
@@ -48,7 +59,7 @@ describe("拼合", () => {
     };
     for (const r of RECIPES) {
       expect(ITEMS[r.id].weight, r.id).toBeLessThanOrEqual(ITEMS[r.a].weight + ITEMS[r.b].weight + 1e-9);
-      expect(depth(r.id)).toBeLessThanOrEqual(3);
+      expect(depth(r.id)).toBeLessThanOrEqual(4);
       expect(TRAITS[r.a] && TRAITS[r.b], `${r.id} 的线索`).toBeTruthy();
     }
     const pairs = RECIPES.map((r) => [r.a, r.b].sort().join());
@@ -80,17 +91,27 @@ describe("固定地图", () => {
   it("没有变过：玩家画过的地图和掉的包都靠它对上", () => {
     const print = (chapter: ChapterId) =>
       floorsOf(chapter).map((f) => {
-        const text = JSON.stringify([f.tiles, f.up, f.down, f.piles, f.spots, f.springs, f.sites, f.hazards.map((h) => h.cells)]);
+        const text = JSON.stringify([f.tiles, f.up, f.down, f.piles, f.spots!.filter((o) => o.id !== "echo-page"), f.springs, f.sites, f.hazards.map((h) => h.cells)]);
         let hash = 0x811c9dc5;
         for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
         return (hash >>> 0).toString(16);
       });
-    expect({ prologue: print("prologue"), echo: print("echo") }).toMatchInlineSnapshot(`
+    expect(Object.fromEntries(CHAPTER_IDS.map((c) => [c, print(c)]))).toMatchInlineSnapshot(`
       {
         "echo": [
           "703fc2a3",
           "d0ce2c89",
           "cc399ca8",
+        ],
+        "hot": [
+          "5a6694b8",
+          "b34b3ed3",
+          "c53622e2",
+        ],
+        "ice": [
+          "fe49ae4f",
+          "d334ee69",
+          "86962906",
         ],
         "prologue": [
           "164453e1",
@@ -99,24 +120,29 @@ describe("固定地图", () => {
     `);
   });
 
-  it("每个地点都走得到；过断崖要的麻绳和铁片，在断崖之前就捡得到", () => {
+  it("每个地点都走得到；过关卡的工具，材料和拼法在关卡之前都拿得到", () => {
+    const known = new Set<string>();
     for (const c of CHAPTER_IDS) {
-      const got = new Set<ItemId>();
+      for (const id of SCENE_IDS) if (id.startsWith(c) && SCENES[id].teaches) known.add(SCENES[id].teaches);
+      const got: ItemId[] = [];
       let gates = 0;
       for (const f of floorsOf(c)) {
-        const cliff = f.spots!.find((o) => SPOTS[o.id].kind === "cliff");
-        const before = flood(f.up, (p) => f.tiles[p] !== "#" && p !== cliff?.pos);
+        const gate = f.spots!.find((o) => CHAPTERS[c].layers.some((l) => l.spots.some((s) => s.id === o.id && s.at === "goal")) && SPOTS[o.id].needs);
+        const before = flood(f.up, (p) => f.tiles[p] !== "#" && p !== gate?.pos);
         const all = flood(f.up, (p) => f.tiles[p] !== "#");
-        for (const p of f.piles) if (before.order.includes(p.pos)) got.add(p.item);
+        got.push(...f.piles.filter((p) => before.order.includes(p.pos)).map((p) => p.item));
         for (const o of [...f.spots!, ...f.piles]) expect(all.order).toContain(o.pos);
-        if (!cliff) continue;
+        for (const o of f.spots!) if (before.order.includes(o.pos) && SPOTS[o.id].teaches) known.add(SPOTS[o.id].teaches!);
+        if (!gate) continue;
         gates++;
-        expect(cliff.pos).toBe(f.down ?? f.spots!.find((o) => o.id === CHAPTERS[c].goal)!.pos);
-        expect([...got]).toEqual(expect.arrayContaining(["rope", "iron"]));
+        expect(gate.pos).toBe(f.down ?? f.spots!.find((o) => o.id === CHAPTERS[c].goal)!.pos);
+        const tool = SPOTS[gate.id].needs![0];
+        const parts = rawsOf(tool);
+        for (const raw of new Set(parts)) expect(got.filter((i) => i === raw).length, `${gate.id} 之前的${ITEMS[raw].name}`).toBeGreaterThanOrEqual(parts.filter((p) => p === raw).length);
+        for (const r of stepsOf(tool)) expect([...known], `${gate.id} 之前要会拼${ITEMS[r].name}`).toContain(r);
       }
       expect(gates).toBe(1);
     }
-    expect(SPOTS["pro-note"].teaches).toBe("grapple");
   });
 
   it("画过的地图下次还在", () => {
@@ -135,7 +161,11 @@ describe("文字", () => {
       expect(SPOTS[id].pages.length).toBeLessThanOrEqual(4);
       for (const p of SPOTS[id].pages) expect(p.length, p).toBeLessThanOrEqual(60);
     }
-    for (const id of SCENE_IDS) for (const [, text] of SCENES[id].lines) expect(text.length, text).toBeLessThanOrEqual(60);
+    for (const id of SCENE_IDS) {
+      const { lines, choice } = SCENES[id];
+      expect(lines.length).toBeLessThanOrEqual(4);
+      for (const [, text] of [...lines, ...(choice?.coda ?? []), ...(choice?.options.flatMap((o) => o.lines) ?? [])]) expect(text.length, text).toBeLessThanOrEqual(60);
+    }
   });
 
   it("按进度一段段放，放过的不再放", () => {
@@ -148,7 +178,7 @@ describe("文字", () => {
 });
 
 describe("属性", () => {
-  it("没点数加不上，能退，到顶为止；全是 0 时数值与肉鸽一样", () => {
+  it("没点数加不上，能退，到顶为止；全是 0 时除了衣服不叠加，数值与肉鸽一样", () => {
     expect(allot(NEW_STORY, "leg", 1)).toBe(NEW_STORY);
     const one = allot({ ...NEW_STORY, points: 1 }, "leg", 1);
     expect([one.attrs.leg, pointsLeft(one)]).toEqual([1, 0]);
@@ -156,7 +186,7 @@ describe("属性", () => {
     expect(allot(allot(one, "leg", -1), "body", 1).attrs).toEqual({ ...NO_ATTRS, body: 1 });
     const full = { ...NEW_STORY, points: 99, attrs: { ...NO_ATTRS, leg: ATTR_MAX } };
     expect(allot(full, "leg", 1)).toBe(full);
-    expect(rulesFor(NO_ATTRS, STANDARD_PACK)).toEqual(BASE);
+    expect(rulesFor(NO_ATTRS, STANDARD_PACK)).toEqual({ ...BASE, oneCoat: true });
     for (const id of ATTR_IDS) expect(rulesFor({ ...NO_ATTRS, [id]: 1 }, STANDARD_PACK)).not.toEqual(BASE);
   });
 });
@@ -203,7 +233,7 @@ describe("一趟的结算", () => {
     expect(canTake(NEW_STORY, STANDARD_PACK)).toBe(true);
     expect(canTake(NEW_STORY, makeBag({ grapple: 1 }))).toBe(false);
     expect(trimPack(NEW_STORY, makeBag({ water: 2, grapple: 1 }))).toEqual(makeBag({ water: 2 }));
-    expect(ALL_ITEM_IDS.filter((id) => kindOf(id) === "key")).toEqual(["notebook", "rubbing"]);
+    expect(ALL_ITEM_IDS.filter((id) => kindOf(id) === "key")).toEqual(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp"]);
   });
 });
 
@@ -261,6 +291,7 @@ describe("故事存档", () => {
     const dir = new URL("./fixtures/saves/", import.meta.url);
     const names = readdirSync(dir).filter((n) => n.startsWith("story-v"));
     expect(names.length).toBeGreaterThanOrEqual(3);
+    for (const v of [1, 2]) expect(names.some((n) => n.startsWith(`story-v${v}-`)), `第 ${v} 版的样本`).toBe(true);
     for (const name of names) {
       const store = memory();
       for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, string>)) store.setItem(k, v);

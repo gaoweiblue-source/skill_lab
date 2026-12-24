@@ -1,4 +1,5 @@
-import type { Speaker, SpotId } from "../data/story";
+import type { Speaker } from "../data/scenes";
+import type { SpotId } from "../data/story";
 import { art, recolor, type Art } from "./raster";
 import { SITE_ART } from "./sprites";
 
@@ -128,6 +129,160 @@ const STELE = art(`
 .kWggGGGGGGGGGk.
 .kkkkkkkkkkkkkk.`);
 
+const NICHE = art(`
+.....kkkkkk.....
+...kkGGGGGGkk...
+..kGg000000GGk..
+.kGg00000000GGk.
+.kg0000000000Gk.
+kGg0000000000GGk
+kg000000000000Gk
+kg000000000000Gk
+kG000000000000Gk
+kgk0GGGGGGGG0kGk
+kGkGggggggggGkGk
+kgkkkkkkkkkkkkgk
+.kGkkGGGGGGkkGk.
+..kkk......kkk..
+................
+................`);
+
+const NICHE_PAGE = art(`
+.....kkkkkk.....
+...kkGGGGGGkk...
+..kGg000000GGk..
+.kGg00000000GGk.
+.kg00ttttt000Gk.
+kGg00t444tt00GGk
+kg000ttrttt000Gk
+kg000trYrtt000Gk
+kG000ttrt4t000Gk
+kgk0GGtttttG0kGk
+kGkGggggggggGkGk
+kgkkkkkkkkkkkkgk
+.kGkkGGGGGGkkGk.
+..kkk......kkk..
+................
+................`);
+
+const CHEST = art(`
+................
+................
+.....kkkkkk.....
+....kg....gk....
+....kgkkkkgk....
+..kkkkkkkkkkkk..
+.kRRRRRRRRRRRRk.
+.krrrrkyykrrrrk.
+.krrrrkYykrrrrk.
+.kkkkkkkkkkkkkk.
+.kRRRRRRRRRRRRk.
+.kRRRRRRRRRRRRk.
+.k888888888888k.
+ckkkkkkkkkkkkkkc
+bcCc.bcCCb..cCcb
+.bb...bbb....bb.`);
+
+const ICE_DOOR = art(`
+..kkkkkkkkkkkk..
+.kBbbcccCCcbbBk.
+kBbbccCCcccbbbBk
+kBbccCkcccbbcbBk
+kbbcCckkcbbccbBk
+kbccCcckkbbcCcbk
+kbcCCccbkkccCcbk
+kbcCccbbbkcCcbBk
+kbccbbbcckkccbBk
+kBbcbbcCcckcbbBk
+kBbbbcCCcbkkbbBk
+kbbbccCcbbbkcbbk
+kbcccCcbbbccccbk
+kBbccccbbccCcbBk
+k6BBbbbBBbbbbB6k
+.kkkkkkkkkkkkkk.`);
+
+const RUBBLE = art(`
+................
+......kkkk......
+....kk9oook.....
+...kRo99R9Rkk...
+..kR99RRR8kookk.
+..k8RR8kkko99R9k
+.kkkkkkooR99RR8k
+kooo9kko99RR88k.
+k9o99Rk9RRR8kkk.
+kR99RRRkkkkkoo9k
+k8RRR8kkooook9Rk
+.k88kkko999R9kkk
+kkkkoo9k9RRR8kok
+ko99k9R8kk8kkk9k
+kR9R8kkkkkkkRR8k
+.kkkkk....kkkkk.`);
+
+const STUCK = art(`
+.....kkkkkk.....
+...kkGGGGGGkk...
+..kGg000000GGk..
+.kGg0kkkkkk0GGk.
+.kg0kgWWWWgk0Gk.
+kGg0kkkkkkkk0GGk
+kg00ksksskskk0Gk
+kg00kssssssk00Gk
+kG00kWWkkWWk00Gk
+kgk0kkWWWWkk0kGk
+kGk344kWWk443kGk
+kgk3444kk4443kgk
+kGk3334444333kGk
+kkkkkkkkkkkkkkkk
+................
+................`);
+
+const OPENED = art(`
+.....kkkkkk.....
+...kkGGGGGGkk...
+..kGg000000GGk..
+.kGg00000000GGk.
+.kg0000000000Gk.
+kGg0000000000GGk
+kg000000000000Gk
+kg000000000000Gk
+kG000000000000Gk
+kgk0GGG00GGG0kGk
+kGk44ggggggg4kGk
+kgk3444ggg443kgk
+kGk3334444333kGk
+kkkkkkkkkkkkkkkk
+................
+................`);
+
+const ICE_PRINT = CHEST.map((row, y) => (y < 13 ? ".".repeat(16) : row.replaceAll("k", "b")));
+
+const LU = art(`
+........kkkkkkkk........
+......kkggGGGGggkk......
+.....kgWWWWWWWWggGk.....
+....kgWWWWYYWWWWgGGk....
+....kgWWWYyyYWWWgGGk....
+...kgWWWWYyyYWWWWgGGk...
+...kkkkkkkkkkkkkkkkkk...
+..kGGGGGGGGGGGGGGGGGGk..
+....kkkkkkkkkkkkkkkk....
+....kWsssssssssssWWk....
+....kWskkkssssskkksk....
+....ksskwssssskwsssk....
+....ksskkssssskkssk4k...
+....kssssss44sssssk4k...
+...kWsssss4444ssssWWk...
+...kWWWsWWWWWWWWsWWWk...
+..kWWwWWWkkkkkkWWWwWWk..
+..kWwWWwWWrrrrWWwWWwWk..
+..kWWWwWWWWWWWWWWwWWWk..
+...kWWWWwWWwWWwWWWWWk...
+..kk3kWWWWwWWwWWWWk3kk..
+.k334kkWWWWWWWWWWkk433k.
+k33344kkkWWWWWWkkk44333k
+k333444k3kkWWkk3k444333k`);
+
 /** 故事里的地点，16 × 16。 */
 export const SPOT_ART: Record<SpotId, Art> = {
   "pro-note": NOTE,
@@ -141,9 +296,28 @@ export const SPOT_ART: Record<SpotId, Art> = {
   "echo-cliff": CLIFF,
   "echo-letter": NOTE,
   "echo-stele": STELE,
+  "echo-page": NICHE_PAGE,
+  "ice-mark": SLAB,
+  "ice-note": NOTE,
+  "ice-letter": NOTE,
+  "ice-box": CHEST,
+  "ice-door": ICE_DOOR,
+  "ice-bunk": SLAB,
+  "ice-luda": STUCK,
+  "hot-sign": SIGN,
+  "hot-note": NOTE,
+  "hot-fuse": SIGN,
+  "hot-room": SEALED,
+  "hot-page": NICHE_PAGE,
+  "hot-rubble": RUBBLE,
+  "hot-mark": SLAB,
+  "hot-camp": OLD_CAMP,
   // 和主角的外套同色，一眼认得出是自己的包。
   lost: recolor(SITE_ART.pack[0], { 4: "e", 3: "E", t: "Y" }),
 };
+
+/** 东西拿走以后的样子；没写的保持原样。 */
+export const TAKEN_ART: Partial<Record<SpotId, Art>> = { "echo-page": NICHE, "hot-page": NICHE, "ice-box": ICE_PRINT, "ice-luda": OPENED };
 
 /** 对话头像，24 × 24。旁白没有头像。 */
 export const PORTRAITS: Record<Exclude<Speaker, "narrator">, Art> = {
@@ -197,4 +371,5 @@ kbbBbbbbbbbWWbbbbbbbBbbk`),
 .keeeEeeeekrrkeeeeEeeek.
 .keeEeeeeeekkeeeeeeEeek.
 keeeEeeeeeekkeeeeeeEeeek`),
+  lu: LU,
 };

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeFloor } from "../core/floors";
-import { currentChapter, pointsLeft, type Story } from "../core/journey";
+import { currentChapter, hasSplitter, pointsLeft, type Story } from "../core/journey";
 import type { ItemId } from "../data/items";
 import { kindOf } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SCENE_IDS, SCENES, SPOTS, type ChapterId, type SpotId } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, SPOTS, type ChapterId, type SpotId } from "../data/story";
+import { SCENE_IDS, SCENES, TANG, TO_BE_CONTINUED } from "../data/scenes";
 import { ATTR_IDS, ATTR_MAX, ATTRS } from "../data/story-rules";
 import { Screen } from "../render/renderer";
 import { TitleScene } from "../render/title";
@@ -13,31 +14,33 @@ import { Dialog } from "./parts";
 import { useGame } from "./store";
 import { useStory } from "./story";
 import { Talk } from "./Talk";
+import { Workshop } from "./Workshop";
 
-type Open = "attrs" | "craft" | "journal" | "restart" | null;
+type Open = "attrs" | "craft" | "journal" | "split" | "restart" | null;
 
 /** 阿棠此刻想说的一句。 */
 function greeting(s: Story): string {
   if (s.lost) return `包掉在${CHAPTERS[s.lost.chapter].name}第 ${s.lost.layer} 层了，里面有${listItems(s.lost.items)}。能捡就捡，人比包要紧。`;
-  if (pointsLeft(s)) return "走过一趟，你和从前不一样了。想想自己哪里长进了。";
-  if (s.cleared.length === CHAPTER_IDS.length) return "后面的路还没通。想回去捡点东西也行，旧路都认得你。";
-  if (s.trips === 0) return "洞里黑，灯别忘了。觉得不对就往回走。";
+  if (pointsLeft(s)) return TANG.points;
+  if (s.cleared.length === CHAPTER_IDS.length) return TANG.end[s.choices["hot-done"] ?? ""] ?? TANG.rest;
+  if (s.trips === 0) return TANG.first;
   return CHAPTERS[CHAPTER_IDS.find((id) => !s.cleared.includes(id))!].advice;
 }
 
 export function Hub() {
-  const { story, notice, scene, combine, endScene, restart } = useStory();
+  const { story, notice, scene, combine, split, endScene, restart } = useStory();
   const { toTitle, toStoryPrep } = useGame();
   const [open, setOpen] = useState<Open>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const close = () => setOpen(null);
   const free = pointsLeft(story);
+  const luda = hasSplitter(story);
   const next = CHAPTER_IDS.find((id) => !story.cleared.includes(id));
 
   useEffect(() => {
-    const screen = new Screen(canvas.current!, new TitleScene(true));
+    const screen = new Screen(canvas.current!, new TitleScene({ tang: true, luda }));
     return () => screen.dispose();
-  }, []);
+  }, [luda]);
   useEffect(() => {
     if (!open || scene) return;
     const onKey = (e: KeyboardEvent) => e.code === "Escape" && setOpen(null);
@@ -59,7 +62,7 @@ export function Hub() {
             {CHAPTERS[next].aim}。
           </p>
         ) : (
-          <p>前两章走完了。第二章还在路上。</p>
+          <p>{TO_BE_CONTINUED}</p>
         )}
         {notice && <p className="bad">{notice}</p>}
         {!scene && (
@@ -76,6 +79,7 @@ export function Hub() {
             <button className={free ? "on" : ""} onClick={() => setOpen("attrs")}>
               属性{free ? `（剩 ${free} 点）` : ""}
             </button>
+            {luda && <button onClick={() => setOpen("split")}>鲁大</button>}
             <button onClick={() => setOpen("journal")}>手记</button>
           </div>
           <div className="row split">
@@ -97,6 +101,7 @@ export function Hub() {
           onClose={close}
         />
       )}
+      {open === "split" && <Workshop stash={story.stash} onSplit={split} onClose={close} />}
       {open === "restart" && (
         <Dialog title="从头再来" onClose={close}>
           <p>会清空故事的全部进度：属性、配方、仓库和地图。肉鸽探险的记录不受影响。</p>
@@ -110,7 +115,7 @@ export function Hub() {
           </div>
         </Dialog>
       )}
-      {scene && <Talk key={scene.id} lines={SCENES[scene.id].lines} onDone={endScene} />}
+      {scene && <Talk key={scene.id} id={scene.id} chosen={scene.replay ? story.choices[scene.id] : undefined} onDone={endScene} />}
     </main>
   );
 }
@@ -118,13 +123,14 @@ export function Hub() {
 function AttrPanel({ onClose }: { onClose: () => void }) {
   const { story, allot } = useStory();
   const free = pointsLeft(story);
+  const tip = CHAPTERS[currentChapter(story)].attrTip;
   return (
     <Dialog title="属性" onClose={onClose}>
       <p>
         {free ? <b className="good">还有 {free} 点可以分配。</b> : story.points ? "点数都分完了。" : "带回序章的手记，就能得到第一点。"}
-        <span className="dim">每完成一个主线目标得 1 点，随时能重新分。</span>
+        <span className="dim">主线和支线的目标各得 1 点，随时能重新分。</span>
       </p>
-      {currentChapter(story) === "echo" && <p className="dim">第一章的溶洞不冷也不热，体质暂时用不上；最磨人的是精神。</p>}
+      {tip && <p className="dim">{tip}</p>}
       <ul className="attrs">
         {ATTR_IDS.map((id) => {
           const { name, about, effect } = ATTRS[id];
@@ -172,7 +178,7 @@ function Journal({ onClose }: { onClose: () => void }) {
   const { story, play } = useStory();
   const [read, setRead] = useState<SpotId | null>(null);
   const waiting = useMemo(() => pending(story), [story]);
-  const found = story.done.filter((id) => SPOTS[id].kind !== "cliff");
+  const found = story.done.filter((id) => !SPOTS[id].needs);
   return (
     <Dialog title="手记" onClose={onClose} wide>
       <div className="journal">

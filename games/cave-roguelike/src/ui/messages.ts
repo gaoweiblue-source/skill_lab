@@ -49,6 +49,7 @@ const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
   tooWeak: "你现在撑不住。",
   noBlend: "这两样拼不到一块儿。",
   needFire: "要在篝火旁边才能做。",
+  plotItem: "这个丢不得。",
   needTool: "现在过不去，得有合适的工具。",
 };
 
@@ -58,7 +59,7 @@ export interface Message {
   tone: Tone;
 }
 
-const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药", salve: "抹上药膏，身上松快多了", soup: "喝下一碗热菌汤", stew: "吃完一锅矿工炖锅" };
+const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药", salve: "抹上药膏，身上松快多了", soup: "喝下一碗热菌汤", stew: "吃完一锅矿工炖锅", coldWater: "喝下一袋冰镇水，凉到心里", clearTea: "喝下一壶清心茶" };
 
 const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
   rockfall: "头顶的石头砸了下来！",
@@ -161,13 +162,17 @@ export function describe(event: GameEvent): Message | null {
     case "spotSeen":
       return say(`看到了${SPOTS[event.id].name}。`, "good");
     case "visited": {
-      const { gives, passed } = SPOTS[event.id];
-      if (gives) return say(`拿到${ITEMS[gives].name}了！现在活着走回洞口。`, "good");
+      const { gives, got, passed } = SPOTS[event.id];
+      if (gives) return say(got ?? `拿到${ITEMS[gives].name}了！现在活着走回洞口。`, "good");
       if (event.learned) return say(`学会了拼${ITEMS[event.learned].name}：${recipeText(RECIPES.find((r) => r.id === event.learned)!)}。`, "good");
       return say(passed ?? "记进了手记。", "good");
     }
     case "recovered":
       return say(`捡回了掉的包：${listItems(event.items)}。`, "good");
+    case "smoked":
+      return say("浓烟呛人，附近的野兽夹着尾巴跑了。", "good");
+    case "hushed":
+      return say("香气漫开，这一层静了下来。野兽都睡着了，你走之前不会醒。", "good");
     case "moved":
     case "died":
     case "escaped":

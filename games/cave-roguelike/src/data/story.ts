@@ -1,14 +1,44 @@
-import type { LayerSpec } from "./caves";
+import type { CaveId, LayerSpec } from "./caves";
 import type { ItemId } from "./items";
 import type { RecipeId } from "./recipes";
+import { GEAR } from "./story-rules";
 
-export const CHAPTER_IDS = ["prologue", "echo"] as const;
+export const CHAPTER_IDS = ["prologue", "echo", "ice", "hot"] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 /** 地点的名字会写进存档，发布后不能改。 */
-export const SPOT_IDS = ["pro-note", "pro-mark", "pro-cliff", "pro-camp", "echo-lamp", "echo-sign", "echo-bed", "echo-room", "echo-cliff", "echo-letter", "echo-stele", "lost"] as const;
+export const SPOT_IDS = [
+  "pro-note",
+  "pro-mark",
+  "pro-cliff",
+  "pro-camp",
+  "echo-lamp",
+  "echo-sign",
+  "echo-bed",
+  "echo-room",
+  "echo-cliff",
+  "echo-letter",
+  "echo-stele",
+  "lost",
+  "echo-page",
+  "ice-mark",
+  "ice-note",
+  "ice-letter",
+  "ice-box",
+  "ice-door",
+  "ice-bunk",
+  "ice-luda",
+  "hot-sign",
+  "hot-note",
+  "hot-fuse",
+  "hot-room",
+  "hot-page",
+  "hot-rubble",
+  "hot-mark",
+  "hot-camp",
+] as const;
 export type SpotId = (typeof SPOT_IDS)[number];
-export type SpotKind = "note" | "mark" | "cliff" | "room" | "camp" | "stele" | "lost";
+export type SpotKind = "note" | "mark" | "camp" | "stele" | "lost" | "chest" | "friend" | "page" | "cliff" | "ice" | "room" | "rubble";
 
 export interface SpotDef {
   kind: SpotKind;
@@ -17,15 +47,38 @@ export interface SpotDef {
   pages: readonly string[];
   /** 读过就学会。 */
   teaches?: RecipeId;
-  /** 这一趟的目标，要带回火塘才算完成。 */
+  /** 要带回火塘才算数的东西：章节目标，或值 1 点属性的支线。 */
   gives?: ItemId;
-  /** 带着其中一样才能通过。空列表表示这个版本还没有能用的工具。 */
+  /** 拿到时日志里的话。 */
+  got?: string;
+  /** 带着其中一样才能通过。有这一项的都是关卡，过去之前看不见后面的东西。 */
   needs?: readonly ItemId[];
+  /** 还不会拼工具时的提醒；会拼以后改为直接写配方。 */
+  lack?: string;
+  /** 通过要花的力量。 */
+  effort?: number;
+  /** 通过会用掉那件工具。 */
+  spends?: boolean;
   /** 通过之后的话。 */
   passed?: string;
+  /** 动手那个按钮上的字，{tool} 换成用的工具。不写就是“记下”。 */
+  act?: string;
 }
 
-const CLIFF_TOOLS: readonly ItemId[] = ["grapple", "rig"];
+const CLIFF: Pick<SpotDef, "kind" | "name" | "needs" | "lack" | "act"> = {
+  kind: "cliff",
+  name: "断崖",
+  needs: ["grapple", "rig"],
+  lack: "得有能钩住对面的东西。也许两样东西能拼出来。",
+  act: "用{tool}过去",
+};
+const SEALED: Pick<SpotDef, "kind" | "needs" | "lack" | "effort" | "act"> = {
+  kind: "room",
+  needs: ["pick"],
+  lack: "钩绳帮不上忙，得有能凿开石头的工具。先记下，以后再来。",
+  effort: GEAR.pickEffort,
+  act: "用{tool}凿开",
+};
 
 export const SPOTS: Record<SpotId, SpotDef> = {
   "pro-note": {
@@ -40,10 +93,8 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     pages: ["几道横线，一道比一道高。旁边刻着：“阿棠，六岁，非要跟来。”"],
   },
   "pro-cliff": {
-    kind: "cliff",
-    name: "断崖",
+    ...CLIFF,
     pages: ["地面齐齐断开，风从底下往上灌。对面的平台上，支着一顶旧帐篷。"],
-    needs: CLIFF_TOOLS,
     passed: "你甩出钩子，咬住对面的石笋，荡了过去。落脚的地方记下了，以后来去都方便。",
   },
   "pro-camp": {
@@ -51,6 +102,7 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     name: "老岑的第一处营地",
     pages: ["帐篷收得整整齐齐，火堆早就冷透了。人不在。石头底下压着一本手记，像是特意留的。", "第一页只有一句：“别急着找火。先学会回来。”"],
     gives: "notebook",
+    act: "收好手记",
   },
   "echo-lamp": {
     kind: "note",
@@ -70,16 +122,14 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     teaches: "glowBag",
   },
   "echo-room": {
-    kind: "room",
+    ...SEALED,
     name: "封住的侧室",
-    pages: ["石缝里透出冷风，后面是空的。钩绳帮不上忙，得有能凿开石头的工具。先记下，以后再来。"],
-    needs: [],
+    pages: ["石缝里透出冷风，后面是空的。封口的石头又厚又硬，边上有人试着撬过，没撬动。"],
+    passed: "骨镐啃开一个口子，冷风扑了你一脸。里面不大，石台上压着一张纸。",
   },
   "echo-cliff": {
-    kind: "cliff",
-    name: "断崖",
+    ...CLIFF,
     pages: ["通道在这里断了，下面黑得看不见底。老岑的旧绳子还挂在对面，磨断了半截。"],
-    needs: CLIFF_TOOLS,
     passed: "钩子咬稳了。你换掉老岑那半截旧绳，以后上下都走得了。",
   },
   "echo-letter": {
@@ -97,13 +147,128 @@ export const SPOTS: Record<SpotId, SpotDef> = {
       "你拓下碑文。纸背透出一行刻得很浅的小字：“火是借的。”",
     ],
     gives: "rubbing",
+    act: "拓下碑文",
+  },
+  "echo-page": {
+    kind: "page",
+    name: "《分火》残页",
+    pages: ["石台上落满灰，只有这张纸底下是干净的。纸角写着两个字：“分火”。"],
+    gives: "pageOne",
+    got: "收好了《分火》残页一。带回火塘给阿棠看看。",
+    act: "收好残页",
+  },
+  "ice-mark": {
+    kind: "mark",
+    name: "冰里的镐痕",
+    pages: ["冰底下的岩壁上，一排排全是镐痕，齐胸高。凿它们的时候，这里还没有冰。"],
+  },
+  "ice-note": {
+    kind: "note",
+    name: "冻硬的字条",
+    pages: ["是老岑的字：“铁凿子一碰冰就崩口。骨头化的石头反倒越冻越硬，镶上铁片，就是把好镐。”"],
+    teaches: "pick",
+  },
+  "ice-letter": {
+    kind: "note",
+    name: "留给老岑的话",
+    pages: ["“老岑：你要是先上来，别等我，我去底下看一眼就回。箱子太沉，搁在岔路尽头了。——鲁”"],
+  },
+  "ice-box": {
+    kind: "chest",
+    name: "鲁大的工具箱",
+    pages: ["铁皮箱子冻在地上，盖子上刻着个“鲁”字。撬松了，倒也提得动。"],
+    gives: "toolbox",
+    got: "提起了鲁大的工具箱。带回火塘还给他。",
+    act: "带上箱子",
+  },
+  "ice-door": {
+    kind: "ice",
+    name: "冰门",
+    pages: ["整条通道冻成了一面冰墙。贴上去听，底下有人在敲：三下，停一停，又三下。"],
+    needs: ["pick"],
+    lack: "钩绳没用，铁片一碰就崩口。得有比铁还硬的东西来凿。",
+    effort: GEAR.pickEffort,
+    passed: "冰墙裂开，塌出一人宽的口子。敲击声停了一下，接着敲得更急了。",
+    act: "用{tool}凿开",
+  },
+  "ice-bunk": {
+    kind: "mark",
+    name: "矿工的旧铺位",
+    pages: ["一排石床，墙上钉着汗巾和草帽。有人刻着：“热死个人，明天光膀子干。——鲁，二十岁”"],
+  },
+  "ice-luda": {
+    kind: "friend",
+    name: "困在底层的鲁大",
+    pages: ["石缝里缩着个大胡子老头，手里攥着半截镐把。“敲了二十多天，总算敲来个活人。”", "“老岑？没见着。他比我走得深。扶我一把，路上我不拖你后腿。”"],
+    gives: "luda",
+    got: "鲁大跟在你身后。现在活着走回洞口！",
+    act: "扶他起来",
+  },
+  "hot-sign": {
+    kind: "mark",
+    name: "晒脱皮的木牌",
+    pages: ["“采冰处，往下。”木牌烤得卷了边。底下早就没有冰，只有白汽往上翻。"],
+  },
+  "hot-note": {
+    kind: "note",
+    name: "熏黄的字条",
+    pages: ["是老岑的字：“硫磺掺上干苔，一点就冒浓烟，野兽闻着就躲。我的铺盖拆了，干苔随便拿。”"],
+    teaches: "smoke",
+  },
+  "hot-fuse": {
+    kind: "note",
+    name: "铁皮上的字",
+    pages: ["一块铁皮上刻着：“熏包塞进铁皮筒，封死口，就不冒烟了，它炸。人退到拐角后面去。”"],
+    teaches: "blast",
+  },
+  "hot-room": {
+    ...SEALED,
+    name: "封住的侧室",
+    pages: ["一圈石头砌得整整齐齐，缝里糊着泥。不是塌的，是有人从外面封上的。"],
+    lack: "爆破筒会把里面一起炸塌。得有能一点点凿开的工具。",
+    passed: "骨镐敲掉封泥，热气裹着纸灰涌出来。里面供着一盏空灯，灯下压着纸。",
+  },
+  "hot-page": {
+    kind: "page",
+    name: "《分火》残页",
+    pages: ["空灯底下压着半张纸，热得发脆。撕口很齐，像是有人特意分开收着的。"],
+    gives: "pageTwo",
+    got: "收好了《分火》残页二。带回火塘再细看。",
+    act: "收好残页",
+  },
+  "hot-rubble": {
+    kind: "rubble",
+    name: "碎石堆",
+    pages: ["通道塌死了，石头一块压着一块，凿下一块又滑下来三块。缝里吹出滚烫的风。"],
+    needs: ["blast"],
+    lack: "一块块搬不完，得一口气炸开。看看附近有没有老岑留下的话。",
+    spends: true,
+    passed: "你点着引线，退到拐角后面。轰的一声，碎石滚了一地，路通了。",
+    act: "用{tool}炸开",
+  },
+  "hot-mark": {
+    kind: "mark",
+    name: "泉边的刻度",
+    pages: ["岩壁上刻着一道道水位，旁边是年份。水一年比一年低，字一年比一年抖。"],
+  },
+  "hot-camp": {
+    kind: "camp",
+    name: "老岑的第二处营地",
+    pages: [
+      "帐篷塌了半边，水袋全是空的，码得整整齐齐。火堆里没有柴，只有烧过的灯芯。",
+      "他的灯摔在石头上，灯肚子裂了口。底下压着字条，只有一句：“火心在缩。”",
+      "脚印从营地继续往下，一步比一步拖得长。没有回来的。",
+    ],
+    gives: "brokenLamp",
+    got: "收好了摔裂的灯和字条。现在活着走回洞口！",
+    act: "收好灯和字条",
   },
   // 名字和文字由界面按里面的东西写。
   lost: { kind: "lost", name: "你掉的包", pages: ["上次倒下时掉在这里的，还没被什么东西翻过。"] },
 };
 
-/** 摆在哪：path 是主路上的位置（0 起点，1 终点），side 是离主路远的角落。 */
-export type Place = { path: number } | "side" | "goal";
+/** 摆在哪：path 是主路上的位置（0 起点，1 终点），side 是离主路远的角落，behind 藏在同一格的关卡后面（要写在它后面）。 */
+export type Place = { path: number } | { behind: SpotId } | "side" | "goal";
 
 export interface StoryLayer extends LayerSpec {
   spots: readonly { id: SpotId; at: Place }[];
@@ -118,21 +283,30 @@ export interface Chapter {
   seed: number;
   goal: SpotId;
   item: ItemId;
+  cave: CaveId;
   /** 火塘和备包页上的一句话目标。 */
   aim: string;
   advice: string;
+  /** 分配属性时的提醒。 */
+  attrTip?: string;
   /** 第一次来回大约多少步。 */
   steps: number;
   layers: readonly StoryLayer[];
 }
 
-const lime = (temp: number, rest: Partial<StoryLayer>): StoryLayer => ({ cave: "limestone", temp, last: false, relic: false, spots: [], items: [], ...rest });
+const layerIn =
+  (cave: CaveId) =>
+  (temp: number, rest: Partial<StoryLayer>): StoryLayer => ({ cave, temp, last: false, relic: false, spots: [], items: [], ...rest });
+const lime = layerIn("limestone");
+const ice = layerIn("ice");
+const hot = layerIn("hot");
 
 export const CHAPTERS: Record<ChapterId, Chapter> = {
   prologue: {
     name: "序章",
     title: "熄",
     seed: 28,
+    cave: "limestone",
     goal: "pro-camp",
     item: "notebook",
     aim: "找到老岑的第一处营地，把手记带回来",
@@ -164,10 +338,12 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
     name: "第一章",
     title: "回声",
     seed: 29,
+    cave: "limestone",
     goal: "echo-stele",
     item: "rubbing",
     aim: "到第 3 层找引火人石碑，拓下碑文带回来",
     advice: "溶洞黑，路也长，最磨精神。多带柴和灯油，钩绳别忘了。",
+    attrTip: "第一章的溶洞不冷也不热，体质暂时用不上；最磨人的是精神。",
     steps: 420,
     layers: [
       lime(14, {
@@ -188,6 +364,7 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
         spots: [
           { id: "echo-bed", at: { path: 0.4 } },
           { id: "echo-room", at: "side" },
+          { id: "echo-page", at: { behind: "echo-room" } },
           { id: "echo-cliff", at: "goal" },
         ],
         items: [
@@ -214,50 +391,116 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
       }),
     ],
   },
+  ice: {
+    name: "第二章",
+    title: "冰下",
+    seed: 38,
+    cave: "ice",
+    goal: "ice-luda",
+    item: "luda",
+    aim: "到第 3 层找到困住的鲁大，带他回来",
+    advice: "越往下越冷，斗篷先拼好。口粮要带足，背得沉就绕开薄冰。",
+    attrTip: "冰窟冷，食物和力量掉得快，体质有用；胆识照样让你走得更久。",
+    steps: 400,
+    layers: [
+      ice(-2, {
+        spots: [
+          { id: "ice-mark", at: { path: 0.3 } },
+          { id: "ice-note", at: { path: 0.6 } },
+        ],
+        items: [
+          { item: "fossil", count: 1, at: "near" },
+          { item: "iron", count: 1, at: "near" },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "moss", count: 2 },
+          { item: "rope", count: 1 },
+        ],
+      }),
+      ice(-7, {
+        spots: [
+          { id: "ice-letter", at: { path: 0.4 } },
+          { id: "ice-box", at: "side" },
+          { id: "ice-door", at: "goal" },
+        ],
+        items: [
+          { item: "fossil", count: 1, at: "near" },
+          { item: "iron", count: 1, at: "near" },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "moss", count: 1 },
+          { item: "wax", count: 1 },
+        ],
+      }),
+      ice(-12, {
+        last: true,
+        spots: [
+          { id: "ice-bunk", at: { path: 0.5 } },
+          { id: "ice-luda", at: "goal" },
+        ],
+        items: [
+          { item: "hide", count: 1, at: "nest" },
+          { item: "coin", count: 2 },
+          { item: "pearl", count: 1 },
+        ],
+      }),
+    ],
+  },
+  hot: {
+    name: "第三章",
+    title: "沸泉",
+    seed: 18,
+    cave: "hot",
+    goal: "hot-camp",
+    item: "brokenLamp",
+    aim: "到第 3 层找老岑的第二处营地",
+    advice: "热得厉害，水掉得飞快。多带水袋，披上隔热披风。",
+    attrTip: "沸泉热，水掉得飞快，体质最管用；背的水多，脚力也用得上。",
+    steps: 400,
+    layers: [
+      hot(36, {
+        spots: [
+          { id: "hot-sign", at: { path: 0.3 } },
+          { id: "hot-note", at: { path: 0.6 } },
+        ],
+        items: [
+          { item: "sulfur", count: 2, at: "near" },
+          { item: "moss", count: 1, at: "near" },
+          { item: "iron", count: 1, at: "near" },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "rope", count: 1 },
+        ],
+      }),
+      hot(40, {
+        spots: [
+          { id: "hot-fuse", at: { path: 0.4 } },
+          { id: "hot-room", at: "side" },
+          { id: "hot-page", at: { behind: "hot-room" } },
+          { id: "hot-rubble", at: "goal" },
+        ],
+        items: [
+          { item: "sulfur", count: 1, at: "near" },
+          { item: "moss", count: 1, at: "near" },
+          { item: "iron", count: 1, at: "near" },
+          { item: "fossil", count: 1 },
+          { item: "coin", count: 1 },
+        ],
+      }),
+      hot(44, {
+        last: true,
+        spots: [
+          { id: "hot-mark", at: { path: 0.5 } },
+          { id: "hot-camp", at: "goal" },
+        ],
+        items: [
+          { item: "sulfur", count: 2 },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "coin", count: 1 },
+        ],
+      }),
+    ],
+  },
 };
+
+/** 一章里的支线：带回来各得 1 点属性，每个只算一次。 */
+export const sidesOf = (id: ChapterId): SpotId[] => CHAPTERS[id].layers.flatMap((l) => l.spots.map((o) => o.id)).filter((o) => SPOTS[o].gives && o !== CHAPTERS[id].goal);
 
 export const chapterAfter = (id: ChapterId): ChapterId | null => CHAPTER_IDS[CHAPTER_IDS.indexOf(id) + 1] ?? null;
-
-export type Speaker = "narrator" | "tang" | "he";
-export const SPEAKERS: Record<Speaker, string> = { narrator: "", tang: "阿棠", he: "阿禾" };
-export type Line = readonly [who: Speaker, text: string];
-
-/** 对话的名字会写进存档，发布后不能改。 */
-export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done"] as const;
-export type SceneId = (typeof SCENE_IDS)[number];
-
-export const SCENES: Record<SceneId, { title: string; lines: readonly Line[] }> = {
-  opening: {
-    title: "序章：熄",
-    lines: [
-      ["narrator", "炉村在雪山里，全靠村中央一团烧了百年的母火过冬。那火，是引火人从山洞最深处取回来的。"],
-      ["narrator", "今年火又暗了，离上次取火才八年。引火人老岑进洞四十天，没有回来。"],
-      ["tang", "洞口的火塘我守着，食水管够。你跟我爹学了三年背包、点灯。够不够用，进去就知道了。"],
-      ["tang", "他的第一处营地不远。找到了就往回走，别逞强。你也不回来，我可背不动两个。"],
-    ],
-  },
-  "prologue-done": {
-    title: "手记的第一页",
-    lines: [
-      ["tang", "是他的字。“先学会回来”……他把第一页留给了你。"],
-      ["he", "后面还夹着张图。溶洞底下有块石碑，他在那儿停了两天。"],
-      ["tang", "那你也去看看。先把包重新理一理，捡回来的零碎都在拼合台上。"],
-    ],
-  },
-  "echo-open": {
-    title: "第一章：回声",
-    lines: [
-      ["tang", "石碑在第三层。第二层有道断崖，把钩绳带上。底下黑，待久了心慌，多备些灯油和柴。"],
-      ["tang", "路上的东西别嫌破。铁片、兽皮、发光的菇，我爹什么都能拼到一块儿。"],
-    ],
-  },
-  "echo-done": {
-    title: "七个名字",
-    lines: [
-      ["tang", "三十年，二十八年……一次比一次短。是火不经烧了，还是山不肯给了？"],
-      ["tang", "八年前我爹背火回来，冻掉了半截小指。可他明明说过，底下是热的。"],
-      ["he", "石碑后面还有路。从那儿吹上来的风，是冷的。"],
-      ["narrator", "第二章“冰下”还在路上。存档会留着，等新版本出来，从这里接着走。"],
-    ],
-  },
-};

@@ -20,6 +20,12 @@ export interface Rules {
   oilSteps: number;
   /** 落石伤害的倍率。 */
   rockfall: number;
+  /** 精神低于多少会看见幻觉。 */
+  phantomBelow: number;
+  /** 翻找遇难者的背包会不会心里发毛。 */
+  searchFear: boolean;
+  /** 几件衣服只算最合适的一件，不叠加。 */
+  oneCoat: boolean;
 }
 
 export const BASE: Rules = {
@@ -33,6 +39,9 @@ export const BASE: Rules = {
   darkSpirit: B.darkSpirit,
   oilSteps: B.oilSteps,
   rockfall: 1,
+  phantomBelow: B.warnBelow,
+  searchFear: true,
+  oneCoat: false,
 };
 
 /** 故事模式：属性先生效，再看背包里带了什么。同类装备只算最好的一件。 */
@@ -51,6 +60,9 @@ export function rulesFor(attrs: Attrs, bag: Bag): Rules {
     darkSpirit: glow ? GEAR.glowDark : B.darkSpirit,
     oilSteps: B.oilSteps * (has("everLamp") ? GEAR.everOil : 1),
     rockfall: has("rig") ? GEAR.rigRockfall : 1,
+    phantomBelow: has("charm") ? GEAR.charmPhantom : B.warnBelow,
+    searchFear: !has("offering"),
+    oneCoat: true,
   };
 }
 

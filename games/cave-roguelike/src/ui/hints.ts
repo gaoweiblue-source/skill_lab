@@ -17,10 +17,10 @@ const NEAR = 1.5;
 /** 眼前最要紧的一条危险提示，只说玩家看得到的事。 */
 export function dangerHint(run: GameState): Hint | null {
   const floor = floorOf(run);
-  const beasts = floor.beasts.filter((b) => b.mood !== "scared" && beastVisible(run, b));
+  const beasts = (floor.hushed ? [] : floor.beasts).filter((b) => b.mood !== "scared" && beastVisible(run, b));
   const chaser = beasts.find((b) => b.mood === "alert");
   const fire = canFlare(run);
-  if (chaser) return { text: `穴居兽追来了！${fire ? `跑开，或${press("F", "举火")}吓退（灯油 ${BEAST.flareOil}）` : "快跑，它跑不过你"}`, urgent: true };
+  if (chaser) return { text: `穴居兽追来了！${run.bag.smoke ? `跑开，或${press("T", "背包里的熏包")}熏走它` : fire ? `跑开，或${press("F", "举火")}吓退（灯油 ${BEAST.flareOil}）` : "快跑，它跑不过你"}`, urgent: true };
 
   const hazard =
     hazardAt(run, run.pos) ??

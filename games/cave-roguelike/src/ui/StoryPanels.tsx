@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { fits, withItem } from "../core/bag";
 import { canCamp, floorOf, nearFire } from "../core/game";
-import { canPass, spotHere } from "../core/spots";
+import { canPass, spotHere, toolFor } from "../core/spots";
 import { STATS, type GameState } from "../core/types";
 import { ITEMS } from "../data/items";
-import { CHAPTERS, SPOTS, type SpotId } from "../data/story";
+import { CHAPTERS, SPOTS } from "../data/story";
+import { recipeText } from "../core/craft";
+import { RECIPES } from "../data/recipes";
 import { Craft } from "./Craft";
 import { useLayout } from "./layout";
 import { FALL_TEXT, STAT_NAMES } from "./messages";
@@ -37,8 +39,6 @@ export function CavePanel({ run, close }: { run: GameState; close: () => void })
   );
 }
 
-const TAKE: Partial<Record<SpotId, string>> = { "pro-camp": "收好手记", "echo-stele": "拓下碑文" };
-
 export function SpotPanel({ run, close }: { run: GameState; close: () => void }) {
   const { act, setPanel } = useGame();
   const touch = useLayout((s) => s.touch);
@@ -47,12 +47,12 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
   const def = spot && SPOTS[spot.id];
   const last = !def || page >= def.pages.length - 1;
   const usable = !!def && canPass(run, def);
-  const tool = def?.needs?.find((id) => run.bag[id] > 0);
+  const strong = !def?.effort || run.stats.strength > def.effort;
   const take = () => {
     act({ type: "visit" });
     close();
   };
-  const go = () => (last ? (usable ? take() : close()) : setPage(page + 1));
+  const go = () => (last ? (usable && strong ? take() : close()) : setPage(page + 1));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,15 +65,17 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
   });
 
   if (!spot || !def) return null;
-  const cliff = def.kind === "cliff";
-  const knows = run.story!.recipes.includes("grapple");
+  const tool = toolFor(run, def);
+  const recipe = def.needs && RECIPES.find((r) => def.needs!.includes(r.id) && run.story!.recipes.includes(r.id));
+  const cost = [def.effort && `力量 -${def.effort}`, def.spends && tool && `用掉 1 个${ITEMS[tool].name}`].filter(Boolean).join("，");
   return (
     <Dialog title={def.name} onClose={close}>
       <div className="spot">
         <img src={spriteUrl(SPOT_ART[spot.id])} alt="" draggable={false} />
         <p aria-live="polite">{def.pages[page]}</p>
       </div>
-      {last && cliff && !usable && <p className="hot">{knows ? "得有钩绳才过得去：麻绳 + 铁片。退到旁边的空地上就能拼。" : "得有能钩住对面的东西。也许两样东西能拼出来。"}</p>}
+      {last && !usable && <p className="hot">{recipe ? `得有${ITEMS[recipe.id].name}才过得去：${recipeText(recipe)}。退到旁边的空地上就能拼。` : def.lack}</p>}
+      {last && usable && cost && <p className={strong ? "dim" : "bad"}>{strong ? `${cost}。` : `要花${cost}，你现在撑不住，先歇一歇。`}</p>}
       {last && def.teaches && !run.story!.recipes.includes(def.teaches) && (
         <p className="dim">
           记下就学会拼{ITEMS[def.teaches].name}。{touch ? "点“背包”，再打开拼合台。" : "按 R 打开拼合台。"}
@@ -85,12 +87,12 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
             {page + 1}/{def.pages.length}
           </span>
         )}
-        {last && cliff && !usable && (
+        {last && !usable && (
           <button onClick={() => setPanel("craft")}>打开拼合台</button>
         )}
-        {last && usable && <button onClick={close}>先不动</button>}
+        {last && usable && strong && <button onClick={close}>先不动</button>}
         <button className="primary" key={page} autoFocus onClick={go}>
-          {!last ? "继续" : !usable ? "先回去" : cliff ? `用${ITEMS[tool!].name}过去` : (TAKE[spot.id] ?? "记下")}
+          {!last ? "继续" : !usable || !strong ? "先回去" : (def.act?.replace("{tool}", tool ? ITEMS[tool].name : "") ?? "记下")}
         </button>
       </div>
     </Dialog>
@@ -142,7 +144,7 @@ export function TripEnd({ run }: { run: GameState }) {
     <div className="shade end-shade">
       <section className={`panel dialog ending ${home ? "won" : "lost"}`} role="dialog" aria-label="结算">
         <h1>{report.cleared ? `${name}「${title}」完` : home ? "平安回来" : "倒下了"}</h1>
-        {home ? <p>{report.cleared ? "你走出洞口，火塘的光还亮着。" : "这趟没拿到要找的东西，但人回来了，路也记下了。"}</p> : run.causes.map((c) => <p key={c} className="bad">{FALL_TEXT[c]}</p>)}
+        {home ? <p>{report.cleared ? "你走出洞口，火塘的光还亮着。" : report.sides.length ? "你走出洞口，手里多了一样要紧的东西。" : "这趟没拿到要找的东西，但人回来了，路也记下了。"}</p> : run.causes.map((c) => <p key={c} className="bad">{FALL_TEXT[c]}</p>)}
         {!home && <p>醒来时已经在火塘边。阿棠把你背了回来，她没说背了多久。</p>}
         <dl className="tally">
           <dt>{home ? "带回" : "留住"}</dt>
@@ -170,9 +172,9 @@ export function TripEnd({ run }: { run: GameState }) {
         </dl>
         {dropped && <p className="dim">下次走到倒下的地方，就能把包捡回来。{report.buried && "更早掉的那个包找不到了。"}</p>}
         {!home && !dropped && <p className="dim">装备、配方和地图都还在，没丢什么要紧的。</p>}
-        {report.cleared && (
+        {report.points > 0 && (
           <p className="unlock">
-            <b>得到 1 点属性</b> 回火塘分配
+            <b>得到 {report.points} 点属性</b> {[...(report.cleared ? [`${name}主线`] : []), ...report.sides.map((id) => ITEMS[SPOTS[id].gives!].name)].join("、")}
           </p>
         )}
         <div className="row end">

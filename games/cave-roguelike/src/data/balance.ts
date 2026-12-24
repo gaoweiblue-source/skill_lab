@@ -33,6 +33,7 @@ export const BALANCE = {
     fire: { strength: 10, spirit: 20 },
     /** 烧苔蜡块代替柴捆，只在故事模式。 */
     brick: { strength: 5, spirit: 12 },
+    warmTent: { strength: 30, spirit: 26 },
     exposedBelow: 5,
     exposedStrength: -10,
   },
@@ -45,5 +46,7 @@ export const BALANCE = {
     salve: { strength: 28 },
     soup: { food: 30, spirit: 10 },
     stew: { food: 35, strength: 15, spirit: 10 },
+    coldWater: { water: 35, spirit: 15 },
+    clearTea: { spirit: 35 },
   },
 } as const;

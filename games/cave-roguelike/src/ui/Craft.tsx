@@ -51,7 +51,7 @@ export function Craft({ count, known, blocked, note, onCombine, onClose }: Props
     onCombine(x, y);
     playCues([{ id: "craft" }]);
     setPair([null, null]);
-    setSaid({ text: `${known.includes(r.id) ? "拼成了" : "拼出了新东西："}${ITEMS[r.id].name}。${ITEMS[r.id].desc}`, item: r.id });
+    setSaid({ text: `${known.includes(r.id) ? "拼成了" : "拼出了新东西："}${ITEMS[r.id].name}。${ITEMS[r.id].desc}${r.note ? `。${r.note}` : ""}`, item: r.id });
   };
   const slot = (id: ItemId | null, clear: () => void) =>
     id ? (
@@ -91,6 +91,7 @@ export function Craft({ count, known, blocked, note, onCombine, onClose }: Props
             ) : sure ? (
               <p>
                 {ITEMS[recipe.id].name}：{ITEMS[recipe.id].desc}
+                {recipe.note && <span className="hot"> {recipe.note}</span>}
               </p>
             ) : first ? (
               <>

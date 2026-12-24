@@ -21,12 +21,11 @@ export const estimateRange = (cave: CaveId, bag: Bag): Stats => estimateFor(Arra
 
 export function estimateFor(layers: readonly LayerSpec[], bag: Bag, rules: Rules = BASE): Stats {
   const load = bagWeight(bag);
-  const warmth = gearWarmth(bag);
   const oilSteps = hasLamp(bag) ? bag.oil * rules.oilSteps : 0;
   const costAt = (stat: Stat, walked: number) =>
     layers.reduce(
       (sum, { cave, temp }, i) =>
-        sum + stepCost({ temp: temp + warmth, load, sinceRest: walked, lit: walked < oilSteps, layer: i + 1, gloom: CAVES[cave].gloom, rules })[stat],
+        sum + stepCost({ temp: temp + gearWarmth(bag, temp, rules.oneCoat), load, sinceRest: walked, lit: walked < oilSteps, layer: i + 1, gloom: CAVES[cave].gloom, rules })[stat],
       0,
     ) / layers.length;
   const supply = supplyOf(bag);

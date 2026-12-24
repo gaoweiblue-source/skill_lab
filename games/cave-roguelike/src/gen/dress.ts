@@ -1,7 +1,7 @@
 import { at, DIRS, distance, flood, inMap, pathTo, xOf, yOf } from "../core/grid";
 import type { Rng } from "../core/rng";
 import type { Floor, Pile, Spot } from "../core/types";
-import type { StoryLayer } from "../data/story";
+import type { Place, StoryLayer } from "../data/story";
 
 const NEAR = 3;
 const SIDE = 7;
@@ -27,11 +27,15 @@ export function dress(floor: Floor, layer: StoryLayer, rng: Rng, goal: number): 
     return pos;
   };
 
-  const spots: Spot[] = layer.spots.map(({ id, at: place }) => {
-    if (place === "goal") return { id, pos: goal };
-    if (place === "side") return { id, pos: take((p) => -Math.min(SIDE, pathDist(p)) - Math.min(SIDE, ...homes.map((h) => distance(h, p)))) };
-    return { id, pos: take((p) => distance(p, path[Math.round(place.path * (path.length - 1))])) };
-  });
+  const spots: Spot[] = [];
+  const placeSpot = (place: Place): number => {
+    if (place === "goal") return goal;
+    // 和挡在前面的那一处同格，不抽随机数，加进来也不会挪动别的东西。
+    if (typeof place === "object" && "behind" in place) return spots.find((o) => o.id === place.behind)!.pos;
+    if (place === "side") return take((p) => -Math.min(SIDE, pathDist(p)) - Math.min(SIDE, ...homes.map((h) => distance(h, p))));
+    return take((p) => distance(p, path[Math.round(place.path * (path.length - 1))]));
+  };
+  for (const { id, at: place } of layer.spots) spots.push({ id, pos: placeSpot(place) });
 
   const piles: Pile[] = layer.items.flatMap(({ item, count, at: place }) =>
     Array.from({ length: count }, () => {

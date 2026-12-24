@@ -28,7 +28,7 @@ export function StoryPrep() {
         {CHAPTER_IDS.map((id) => {
           const open = isOpen(story, id);
           return (
-            <button key={id} className={`cave limestone${id === chapter ? " on" : ""}`} aria-pressed={id === chapter} disabled={!open} onClick={() => setChapter(id)}>
+            <button key={id} className={`cave ${CHAPTERS[id].cave}${id === chapter ? " on" : ""}`} aria-pressed={id === chapter} disabled={!open} onClick={() => setChapter(id)}>
               <b>
                 {CHAPTERS[id].name}「{CHAPTERS[id].title}」
               </b>

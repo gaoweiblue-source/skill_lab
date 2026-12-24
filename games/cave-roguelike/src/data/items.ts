@@ -44,6 +44,21 @@ export const STORY_ITEM_IDS = [
   "stew",
   "notebook",
   "rubbing",
+  "sulfur",
+  "pick",
+  "warmTent",
+  "charm",
+  "offering",
+  "smoke",
+  "blast",
+  "incense",
+  "coldWater",
+  "clearTea",
+  "pageOne",
+  "pageTwo",
+  "toolbox",
+  "luda",
+  "brokenLamp",
 ] as const;
 
 export const ALL_ITEM_IDS = [...ITEM_IDS, ...STORY_ITEM_IDS] as const;
@@ -104,6 +119,30 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   stew: { name: "矿工炖锅", weight: 1, slots: 1, stack: 2, packMax: 0, desc: "食物 +35，力量 +15，精神 +10" },
   notebook: { name: "老岑的手记", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
   rubbing: { name: "石碑拓片", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  sulfur: { name: "硫磺", weight: 0.4, slots: 1, stack: 4, packMax: 0, desc: "素材。黄澄澄的，呛鼻子" },
+  pick: { name: "骨镐", weight: 1.8, slots: 1, stack: 1, packMax: 0, desc: "能凿开冰门和封住的侧室，每次力量 -6" },
+  warmTent: { name: "双层帐", weight: 4.5, slots: 2, stack: 1, packMax: 0, desc: "力量+30 精神+26，每趟 3 次，不会用坏" },
+  charm: { name: "护身符", weight: 0.5, slots: 1, stack: 1, packMax: 0, desc: "精神低于 15 才会看见幻觉，原本是 25" },
+  offering: { name: "祭钱串", weight: 0.4, slots: 1, stack: 1, packMax: 0, desc: "翻找遇难者的背包时，精神不再下降" },
+  smoke: { name: "熏包", weight: 0.5, slots: 1, stack: 2, packMax: 0, desc: "吓退 5 格内的野兽，不耗灯油" },
+  blast: { name: "爆破筒", weight: 1, slots: 1, stack: 2, packMax: 0, desc: "能炸开碎石堆，用一次少一根" },
+  incense: { name: "安魂香", weight: 0.8, slots: 1, stack: 2, packMax: 0, desc: "这一层的野兽会睡到你离开" },
+  coldWater: { name: "冰镇水袋", weight: 1.2, slots: 1, stack: 2, packMax: 0, desc: "水 +35，精神 +15，喝完留下空袋" },
+  clearTea: { name: "清心茶", weight: 0.6, slots: 1, stack: 2, packMax: 0, desc: "精神 +35，不会口渴" },
+  pageOne: { name: "《分火》残页一", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
+  pageTwo: { name: "《分火》残页二", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
+  toolbox: { name: "鲁大的工具箱", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
+  luda: { name: "鲁大", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "跟在你后面。带他活着回火塘" },
+  brokenLamp: { name: "摔裂的灯", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+};
+
+/** 换分的战利品在故事里是素材，说明不一样。 */
+export const STORY_DESC: Partial<Record<ItemId, string>> = {
+  crystal: "素材。透亮，磨平了能聚光",
+  coin: "素材。前人留下的，磨得发亮",
+  fossil: "素材。很沉，比铁还硬",
+  pearl: "素材。凉得扎手，化得很慢",
+  opal: "素材。握着发烫，眼下还用不上",
 };
 
 /** 能换分的战利品。 */

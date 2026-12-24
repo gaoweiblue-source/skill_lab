@@ -1,11 +1,12 @@
 import { BALANCE as B } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
+import { isPlot } from "../data/recipes";
 import type { SiteKind } from "../data/sites";
 import type { SpotId } from "../data/story";
 import { GEAR } from "../data/story-rules";
 import { canPack, fits, withItem } from "./bag";
-import { beastAt, beastTooClose, endTurn, flare, pushThrough, triggerHazard } from "./dangers";
+import { beastAt, beastTooClose, endTurn, flare, hush, pushThrough, smoke, triggerHazard } from "./dangers";
 import { makeFloor } from "./floors";
 import { at, DIRS, inMap, xOf, yOf } from "./grid";
 import { hasLamp, rulesOf } from "./rules";
@@ -14,7 +15,7 @@ import { combine, spotHere, visit } from "./spots";
 import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, isClear, look, withFloor } from "./state";
 import { idleCost, stepCost } from "./survival";
 import { STATS, type Action, type GameEvent, type GameState, type Pile, type Reject, type Stats, type StepResult } from "./types";
-import { USABLE, USE } from "./use";
+import { TOOLS, USABLE, USE } from "./use";
 
 export * from "./state";
 
@@ -86,7 +87,7 @@ function move(s: GameState, dx: number, dy: number, events: GameEvent[]): GameSt
 function changeLayer(s: GameState, layer: number, events: GameEvent[]): GameState {
   // 离开后篝火熄灭，野兽各自回窝，回来时不会被堵在出口。
   const beasts = floorOf(s).beasts.map((b) => ({ ...b, pos: b.home, mood: "calm" as const, timer: 0 }));
-  let next: GameState = { ...withFloor(s, { fires: [], beasts }), phantoms: [] };
+  let next: GameState = { ...withFloor(s, { fires: [], beasts, ...(floorOf(s).hushed && { hushed: false }) }), phantoms: [] };
   const descending = layer > s.layer;
   if (layer > next.floors.length) {
     next = { ...next, floors: [...next.floors, makeFloor(next, layer)] };
@@ -181,14 +182,18 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
 
 function consume(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reject {
   const stat = USABLE[item];
-  if (!stat) return "notUsable";
+  if (!stat && !TOOLS.includes(item)) return "notUsable";
   if (s.bag[item] <= 0) return "noItem";
+  if (!stat) {
+    const next = (item === "smoke" ? smoke : hush)(s, events);
+    return typeof next === "string" ? next : idle({ ...next, bag: withItem(next.bag, item, -1) }, events);
+  }
   if (s.stats[stat] >= B.statMax) return "statFull";
   const effect = USE[item]!;
   // 苦茶和肉干会耗水，快渴死时不让用，免得一次误点送命。
   if (STATS.some((k) => s.stats[k] + (effect[k] ?? 0) <= 0)) return "tooWeak";
   let bag = withItem(s.bag, item, -1);
-  if (item === "water") bag = withItem(bag, "emptyBag", 1);
+  if (item === "water" || item === "coldWater") bag = withItem(bag, "emptyBag", 1);
   const next = applyStats({ ...s, bag }, effect, events);
   events.push({ type: "used", item, stat, gain: Math.round(next.stats[stat] - s.stats[stat]) });
   return idle(next, events);
@@ -196,6 +201,7 @@ function consume(s: GameState, item: ItemId, events: GameEvent[]): GameState | R
 
 function drop(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reject {
   if (s.bag[item] <= 0) return "noItem";
+  if (isPlot(item)) return "plotItem";
   if (!canCamp(s)) return "badSpot";
   const floor = floorOf(s);
   const same = floor.piles.find((p) => p.pos === s.pos && p.item === item);
@@ -221,15 +227,16 @@ export const fuelOf = (s: GameState, brick = false): "wood" | "waxBrick" => (s.b
 export function campDelta(s: GameState, { tent, fire, bedroll = false, brick }: CampChoice): Stats {
   const c = B.camp;
   const heat = fuelOf(s, brick) === "wood" ? c.fire : c.brick;
+  const shelter = s.bag.warmTent > 0 ? c.warmTent : c.tent;
   const exposed = !tent && !bedroll && !fire && feltTemp(s) < c.exposedBelow;
-  const strength = c.base.strength + (tent ? c.tent.strength : 0) + (bedroll ? c.bedroll.strength : 0) + (fire ? heat.strength : 0) + (exposed ? c.exposedStrength : 0);
-  const spirit = c.base.spirit + (tent ? c.tent.spirit : 0) + (bedroll ? c.bedroll.spirit : 0) + (fire ? heat.spirit : 0);
+  const strength = c.base.strength + (tent ? shelter.strength : 0) + (bedroll ? c.bedroll.strength : 0) + (fire ? heat.strength : 0) + (exposed ? c.exposedStrength : 0);
+  const spirit = c.base.spirit + (tent ? shelter.spirit : 0) + (bedroll ? c.bedroll.spirit : 0) + (fire ? heat.spirit : 0);
   const { rest } = rulesOf(s);
   const boost = (n: number) => (n > 0 && rest !== 1 ? Math.round(n * rest) : n);
   return { food: -c.cost.food, water: -c.cost.water, strength: boost(strength), spirit: boost(spirit) };
 }
 
-export const canPitch = (s: GameState): boolean => s.bag.tent > 0 && s.tentUses > 0;
+export const canPitch = (s: GameState): boolean => (s.bag.tent > 0 || s.bag.warmTent > 0) && s.tentUses > 0;
 export const canUnroll = (s: GameState): boolean => s.bag.bedroll > 0 && s.bedrollUses > 0;
 export const canBurn = (s: GameState): boolean => (s.bag.wood > 0 || s.bag.waxBrick > 0) && s.bag.tinder > 0 && s.tinderUses > 0;
 
@@ -252,7 +259,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
   events.push({ type: "camped", tent: choice.tent, fire: choice.fire, bedroll: !!choice.bedroll });
   if (choice.tent) {
     next = { ...next, tentUses: next.tentUses - 1 };
-    if (next.tentUses === 0) {
+    if (next.tentUses === 0 && !next.bag.warmTent) {
       next = { ...next, bag: withItem(next.bag, "tent", -1) };
       events.push({ type: "wornOut", item: "tent" });
     }

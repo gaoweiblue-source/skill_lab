@@ -10,13 +10,16 @@ const REACH = 150;
 /** 阿棠：同样坐着，换成蓝衣红发。 */
 const TANG = recolor(SEATED_ART, { y: "9", Y: "R", w: "R", o: "8", e: "b", E: "B" });
 
+/** 鲁大：灰帽子、灰胡子、旧皮袄。 */
+const LUDA = recolor(SEATED_ART, { y: "g", Y: "W", w: "W", o: "G", e: "3", E: "2", r: "W" });
+
 /** 标题画面：洞里的一处营地。左边留给标题和按钮，火堆在右侧。 */
 export class TitleScene implements Painter {
   still = false;
   private backdrop: Frame | null = null;
 
-  /** company：火塘边多一个阿棠。 */
-  constructor(private readonly company = false) {}
+  /** 火塘边还坐着谁。 */
+  constructor(private readonly company: { tang?: boolean; luda?: boolean } = {}) {}
 
   paint(frame: Frame, now: number): void {
     const { w, h } = frame;
@@ -30,7 +33,11 @@ export class TitleScene implements Painter {
     if (!this.still) embers(frame, spot.fire, spot.ground - 14, time);
     frame.draw(SEATED_ART, spot.fire - 40, spot.ground - 14 + (Math.floor(time / 900) % 2 ? 0 : -1) + 1);
 
-    if (this.company) frame.draw(TANG, spot.fire + 24, spot.ground - 14 + (Math.floor((time + 450) / 900) % 2 ? 0 : -1) + 1, true);
+    if (this.company.tang) frame.draw(TANG, spot.fire + 24, spot.ground - 14 + (Math.floor((time + 450) / 900) % 2 ? 0 : -1) + 1, true);
+    if (this.company.luda) {
+      frame.darken(spot.fire - 60, spot.ground + 2, 14, 2);
+      frame.draw(LUDA, spot.fire - 62, spot.ground - 14 + (Math.floor((time + 250) / 1100) % 2 ? 0 : -1) + 1);
+    }
 
     const swing = Math.floor(time / 125);
     const wobble = this.still ? 0 : Math.round((Math.sin(swing * 1.9) + Math.sin(swing * 0.73 + 1)) * 2.5);

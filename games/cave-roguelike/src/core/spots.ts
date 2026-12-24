@@ -1,8 +1,9 @@
-import { CHAPTERS, SPOTS, type SpotDef } from "../data/story";
+import { isPlot } from "../data/recipes";
+import { SPOTS, type SpotDef } from "../data/story";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../data/items";
 import { fits, withItem } from "./bag";
 import { recipeOf } from "./craft";
-import { canCamp, floorOf, nearFire, withFloor } from "./state";
+import { applyStats, canCamp, floorOf, nearFire, withFloor } from "./state";
 import type { GameEvent, GameState, Pile, Reject, Spot, Trip } from "./types";
 
 const itemsOf = (bag: Partial<Bag>): [ItemId, number][] => ALL_ITEM_IDS.flatMap((id) => (bag[id] ? [[id, bag[id]] as [ItemId, number]] : []));
@@ -20,6 +21,9 @@ export const canPass = (s: GameState, def: SpotDef): boolean => !def.needs || de
 
 const withTrip = (s: GameState, patch: Partial<Trip>): GameState => ({ ...s, story: { ...s.story!, ...patch } });
 
+/** 用得上的那件工具。 */
+export const toolFor = (s: GameState, def: SpotDef): ItemId | undefined => def.needs?.find((id) => s.bag[id] > 0);
+
 /** 读字条、过关卡、拿目标物、捡回遗落包。 */
 export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
   const spot = s.story && spotHere(s);
@@ -27,12 +31,13 @@ export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
   const story = s.story!;
   const def = SPOTS[spot.id];
   if (!canPass(s, def)) return "needTool";
+  if (def.effort && s.stats.strength <= def.effort) return "tooWeak";
   if (spot.id === "lost") {
     const { items } = story.lost!;
     let { bag } = s;
     const piles: Pile[] = [...floorOf(s).piles];
     for (const [item, count] of itemsOf(items)) {
-      let left = item === CHAPTERS[story.chapter].item && bag[item] ? 0 : count;
+      let left = isPlot(item) && bag[item] ? 0 : count;
       while (left > 0 && fits(withItem(bag, item, 1))) {
         bag = withItem(bag, item, 1);
         left--;
@@ -48,7 +53,9 @@ export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
   }
   const learned = def.teaches && !story.recipes.includes(def.teaches) ? def.teaches : null;
   events.push({ type: "visited", id: spot.id, learned });
-  return withTrip(s, { done: [...story.done, spot.id], recipes: learned ? [...story.recipes, learned] : story.recipes });
+  const next = withTrip(s, { done: [...story.done, spot.id], recipes: learned ? [...story.recipes, learned] : story.recipes });
+  const bag = def.spends ? withItem(s.bag, toolFor(s, def)!, -1) : s.bag;
+  return def.effort ? applyStats({ ...next, bag }, { strength: -def.effort }, events) : { ...next, bag };
 }
 
 /** 把两件东西拼成一件。拼不成就什么都不消耗，也不花回合。 */

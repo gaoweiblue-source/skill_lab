@@ -31,9 +31,7 @@ const MINER_LAMP = art(`
 ..kgGGGGKk..
 ..kkkkkkkk..`);
 
-/** 12 × 12 物品图标，光从左上来。 */
-export const ITEM_ART: Record<ItemId, Art> = {
-  tent: art(`
+const TENT = art(`
 .....kk.....
 ....kY4k....
 ....ktt4k...
@@ -45,7 +43,39 @@ export const ITEM_ART: Record<ItemId, Art> = {
 .kttk111k44k
 kYtkk111kk34
 kttk11111k33
-kkkkkkkkkkkk`),
+kkkkkkkkkkkk`);
+
+const TEA = art(`
+...w..w.....
+....w..w....
+...w..w.....
+............
+.kkkkkkkkk..
+kWeeeeeeWkk.
+kwWEEEEWgk.k
+kwwWWWWggk.k
+.kwwWWWgk.k.
+.kwwWWggkk..
+..kwWWgk....
+...kkkk.....`);
+
+const PAGE = art(`
+..kkkkkkk...
+.ktttttttk..
+.kt44444tk..
+.kttttrttkk.
+.kt4ttrrttk.
+.kttroyrttk.
+.kt4royrt4k.
+.kttkrrkttk.
+.ktttkkttk..
+.kt444tkk...
+.ktttk.k....
+..kkkk......`);
+
+/** 12 × 12 物品图标，光从左上来。 */
+export const ITEM_ART: Record<ItemId, Art> = {
+  tent: TENT,
   bedroll: art(`
 ............
 ............
@@ -164,19 +194,7 @@ keeeEkEEeeEk
 ....krrrk...
 .....kEk....
 .....kkk....`),
-  tea: art(`
-...w..w.....
-....w..w....
-...w..w.....
-............
-.kkkkkkkkk..
-kWeeeeeeWkk.
-kwWEEEEWgk.k
-kwwWWWWggk.k
-.kwwWWWgk.k.
-.kwwWWggkk..
-..kwWWgk....
-...kkkk.....`),
+  tea: TEA,
   cloak: art(`
 ....kkkk....
 ...kpvvvk...
@@ -493,6 +511,141 @@ kkWggggggGkk
   glowBag: recolor(WATER, { b: "C", c: "w", B: "c", 6: "b", 2: "c" }),
   minerLamp: MINER_LAMP,
   everLamp: recolor(MINER_LAMP, { g: "y", W: "Y", G: "o", K: "9" }),
+  sulfur: art(`
+............
+.....kkk....
+....kYYyk...
+...kYwYyok..
+..kkYYyyok..
+.kYkyyyook..
+kYwYkyook.kk
+kYYyykkkkkYk
+kyyyyokyyYyk
+kyyyookyyook
+.koook.koook
+..kkk...kkk.`),
+  pick: art(`
+..kkkkkk....
+.kwwwWWwkk..
+kwWkkkkWWwk.
+kWk..kgkkWwk
+kk..kGgWk.kk
+...k3kGk....
+..k43k.kk...
+..k3k.......
+.k43k.......
+.k3k........
+k43k........
+kkk.........`),
+  charm: art(`
+...k....k...
+..k4k..k4k..
+..k4k..k4k..
+...k4kk4k...
+....kkkk....
+...kyyyyk...
+..kyYkkyok..
+.kyYkpvkyok.
+.kyykvVkook.
+..kyykkook..
+...koooook..
+....kkkkk...`),
+  offering: art(`
+....kttk....
+...kt..tk...
+..kkkkkkkk..
+.kYyyyyyyok.
+.kykyyyykok.
+..kkkkkkkk..
+.kYyykkyyok.
+.kyyykkyyok.
+..kkkkkkkk..
+...kYyyok...
+...kyoook...
+....kkkk....`),
+  smoke: art(`
+......g.g...
+.....g.g....
+......g.g...
+.....kkkk...
+....k4334k..
+.kkkkkkkkk..
+kEeEEeEeEEk.
+keEeyEeEeEk.
+kEeEEeEyEEk.
+kEEeEeEEeEk.
+.kEEEEEEEk..
+..kkkkkkk...`),
+  blast: art(`
+.........yY.
+........yrk.
+.......k4k..
+.....kkk4k..
+....kWggkk..
+...kWggGGk..
+..kWrrgGk...
+.kWgrrGk....
+kWggGGk.....
+kggGGk......
+.kGGk.......
+..kk........`),
+  incense: art(`
+...g........
+..g...g.....
+...g.g...g..
+..g...g.g...
+...r..r..r..
+...4..4..4..
+...3..3..3..
+.kk3kk3kk3k.
+kyYyyyyyyyok
+.kyoooooook.
+..kkoooookk.
+...kkkkkkk..`),
+  toolbox: art(`
+............
+...kkkkkk...
+..kg....gk..
+..kgkkkkgk..
+kkkkkkkkkkkk
+kRRRRRRRRRRk
+krrrkyykrrrk
+kkkkkYykkkkk
+kRRRkkkkRRRk
+kRRRRRRRRRRk
+k8888888888k
+kkkkkkkkkkkk`),
+  luda: art(`
+...kkkkkk...
+..kgWWWWgk..
+.kgWWWWWWgk.
+.kkkkkkkkkk.
+.kssssssssk.
+.kskssssksk.
+.kssss4sssk.
+.kWWkkkkWWk.
+.kWWWWWWWWk.
+..kWgWWgWk..
+...kWWWWk...
+....kkkk....`),
+  brokenLamp: art(`
+....kkkk....
+...kk..kk...
+...kk..kk...
+..kkkkkkkk..
+..kGgggGGk..
+..kkkk.kkk..
+..kccbk.bk..
+..kcbk.bBk..
+..kbk.kbBk..
+..kk.kBBBk..
+.kGgk.kgGGk.
+.kkkkk.kkkk.`),
+  warmTent: recolor(TENT, { t: "p", 4: "v", 3: "V" }),
+  coldWater: recolor(WATER, { b: "c", c: "w", B: "b" }),
+  clearTea: recolor(TEA, { 4: "c", 3: "b", 2: "B", t: "C" }),
+  pageOne: PAGE,
+  pageTwo: recolor(PAGE, { r: "B", o: "c", y: "C" }),
 };
 
 const SPEAKER = art(`

@@ -1,6 +1,7 @@
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../data/items";
-import { kindOf, SUPPLY_IDS, type RecipeId } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SCENE_IDS, type ChapterId, type SceneId, type SpotId } from "../data/story";
+import { isPlot, kindOf, RECIPES, SUPPLY_IDS, type RecipeId } from "../data/recipes";
+import { SCENE_IDS, SCENES, type SceneId } from "../data/scenes";
+import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../data/story";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS, type AttrId, type Attrs } from "../data/story-rules";
 import { fits } from "./bag";
 import { recipeOf } from "./craft";
@@ -24,6 +25,8 @@ export interface Story {
   maps: Partial<Record<ChapterId, string[]>>;
   lost: Lost | null;
   scenes: SceneId[];
+  /** 对话里选过的话。 */
+  choices: Partial<Record<SceneId, string>>;
   trips: number;
   falls: number;
   /** 上次备包的选择。 */
@@ -42,6 +45,7 @@ export const NEW_STORY: Story = {
   maps: {},
   lost: null,
   scenes: [],
+  choices: {},
   trips: 0,
   falls: 0,
   pack: STANDARD_PACK,
@@ -76,9 +80,31 @@ const SCENE_WHEN: Record<SceneId, (s: Story) => boolean> = {
   "prologue-done": (s) => s.cleared.includes("prologue"),
   "echo-open": (s) => s.cleared.includes("prologue"),
   "echo-done": (s) => s.cleared.includes("echo"),
+  "ice-open": (s) => s.cleared.includes("echo"),
+  "ice-done": (s) => s.cleared.includes("ice"),
+  // 先认识鲁大，再说箱子的事。
+  "box-done": (s) => s.cleared.includes("ice") && s.done.includes("ice-box"),
+  "hot-open": (s) => s.cleared.includes("ice"),
+  "hot-done": (s) => s.cleared.includes("hot"),
+  "page-one": (s) => s.done.includes("echo-page"),
+  "page-two": (s) => s.done.includes("hot-page"),
 };
 /** 回到火塘时该放的下一段对话。 */
 export const nextScene = (s: Story): SceneId | null => SCENE_IDS.find((id) => !s.scenes.includes(id) && SCENE_WHEN[id](s)) ?? null;
+
+/** 听完一段对话：记下选择，学会里面教的，收下里面给的。放过的不再给。 */
+export function hear(s: Story, id: SceneId, picked?: string): Story {
+  if (s.scenes.includes(id)) return s;
+  const { teaches, gives = {}, choice } = SCENES[id];
+  if (choice && !choice.options.some((o) => o.id === picked)) return s;
+  return {
+    ...s,
+    scenes: [...s.scenes, id],
+    recipes: teaches ? union(s.recipes, [teaches]) : s.recipes,
+    stash: pickItems((item) => (s.stash[item] ?? 0) + (gives[item] ?? 0)),
+    choices: picked ? { ...s.choices, [id]: picked } : s.choices,
+  };
+}
 
 /** 出发时每样最多能带几件。 */
 export const supplyOf = (s: Story, id: ItemId): number => ((SUPPLY_IDS as readonly ItemId[]).includes(id) ? ITEMS[id].packMax : (s.stash[id] ?? 0));
@@ -101,6 +127,20 @@ export function combineAtHub(s: Story, a: ItemId, b: ItemId): { story: Story; it
   const stash = pickItems((id) => (s.stash[id] ?? 0) - used(id) + Number(id === recipe.id));
   const first = !s.recipes.includes(recipe.id);
   return { story: { ...s, stash, recipes: first ? [...s.recipes, recipe.id] : s.recipes }, item: recipe.id, first };
+}
+
+/** 鲁大在不在火塘边。 */
+export const hasSplitter = (s: Story): boolean => s.cleared.includes("ice");
+/** 鲁大能把它拆成哪两件；拆不了返回 undefined。 */
+export const partsOf = (item: ItemId) => (kindOf(item) === "gear" ? RECIPES.find((r) => r.id === item) : undefined);
+
+/** 请鲁大把一件装备拆回原来的两件，不损耗。基础物资本来就不限量，拆出来的不入库。 */
+export function splitAtHub(s: Story, item: ItemId): Story | Reject {
+  const parts = partsOf(item);
+  if (!hasSplitter(s) || !parts) return "noBlend";
+  if (!s.stash[item]) return "noItem";
+  const back = (id: ItemId) => (isFree(id) ? 0 : Number(id === parts.a) + Number(id === parts.b));
+  return { ...s, stash: pickItems((id) => (s.stash[id] ?? 0) - Number(id === item) + back(id)) };
 }
 
 /** 出发。仓库先不动，等这一趟结束再结算。entropy 只影响野兽和意外，不影响地图。 */
@@ -128,6 +168,10 @@ export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entro
 export interface Report {
   /** 这一趟完成了章节目标。 */
   cleared: boolean;
+  /** 这一趟带回来的支线。 */
+  sides: SpotId[];
+  /** 得到几点属性。 */
+  points: number;
   /** 进了仓库的新东西。 */
   gained: Partial<Bag>;
   /** 倒下时掉在洞里的。 */
@@ -144,11 +188,15 @@ export function reportOf(s: Story, run: GameState): Report {
   const home = run.status === "escaped";
   const goal = CHAPTERS[chapter].item;
   const fresh = (id: ItemId) => (isFree(id) ? 0 : Math.max(0, run.bag[id] - (taken[id] ?? 0)));
-  const falls = (id: ItemId) => (home || kindOf(id) === "gear" ? 0 : fresh(id));
+  const falls = (id: ItemId) => (home || kindOf(id) === "gear" || kindOf(id) === "friend" ? 0 : fresh(id));
   const dropped = pickItems(falls);
+  const cleared = home && run.bag[goal] > 0 && !s.cleared.includes(chapter);
+  const sides = home ? sidesOf(chapter).filter((id) => run.bag[SPOTS[id].gives!] > 0 && !s.done.includes(id)) : [];
   return {
-    cleared: home && run.bag[goal] > 0 && !s.cleared.includes(chapter),
-    gained: pickItems((id) => (kindOf(id) === "key" ? 0 : fresh(id) - falls(id))),
+    cleared,
+    sides,
+    points: Number(cleared) + sides.length,
+    gained: pickItems((id) => (isPlot(id) ? 0 : fresh(id) - falls(id))),
     dropped,
     layer: run.layer,
     buried: s.lost !== null && lostAfter(s, run) !== null && entries(dropped).length > 0,
@@ -168,23 +216,22 @@ function dropSpot(run: GameState): number {
 export function settleTrip(s: Story, run: GameState): Story {
   if (s.lastRunId === run.id) return s;
   const { chapter, taken, recipes, done, maps } = run.story!;
-  const { cleared, dropped, gained } = reportOf(s, run);
+  const { cleared, sides, points, dropped, gained } = reportOf(s, run);
   const goal = CHAPTERS[chapter];
   const seen = goal.layers.map((_, i) => (run.floors[i] ? packSeen(run.floors[i].seen) : (maps[i] ?? "")));
-  const returned = (id: ItemId) => (isFree(id) || kindOf(id) === "key" ? 0 : Math.min(run.bag[id], taken[id] ?? 0) + (gained[id] ?? 0));
+  const returned = (id: ItemId) => (isFree(id) || isPlot(id) ? 0 : Math.min(run.bag[id], taken[id] ?? 0) + (gained[id] ?? 0));
   const stash = pickItems((id) => (s.stash[id] ?? 0) - (taken[id] ?? 0) + returned(id));
-  let lost = entries(dropped).length ? { chapter, layer: run.layer, pos: dropSpot(run), items: dropped } : lostAfter(s, run);
-  // 目标已经带回来，遗落包里的那一份就不用再捡了。
-  if (lost?.chapter === chapter && (cleared || s.cleared.includes(chapter)) && lost.items[goal.item]) {
-    const items = { ...lost.items };
-    delete items[goal.item];
-    lost = entries(items).length ? { ...lost, items } : null;
-  }
+  const settled = union(union(s.done, done), [...(cleared ? [goal.goal] : []), ...sides]);
+  const left = entries(dropped).length ? { chapter, layer: run.layer, pos: dropSpot(run), items: dropped } : lostAfter(s, run);
+  // 已经带回火塘的剧情物品，遗落包里的那一份就不用再捡了。
+  const delivered = new Set(settled.map((id) => SPOTS[id].gives));
+  const items = left && Object.fromEntries(entries(left.items).filter(([id]) => !delivered.has(id)));
+  const lost = left && items && Object.keys(items).length ? { ...left, items } : null;
   return {
     ...s,
-    points: s.points + (cleared ? 1 : 0),
+    points: s.points + points,
     cleared: cleared ? [...s.cleared, chapter] : s.cleared,
-    done: union(union(s.done, done), cleared ? [goal.goal] : []),
+    done: settled,
     recipes: union(s.recipes, recipes),
     stash,
     maps: { ...s.maps, [chapter]: seen },

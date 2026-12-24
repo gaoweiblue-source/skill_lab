@@ -41,7 +41,7 @@ export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s
 
 export function feltTemp(s: GameState, pos = s.pos): number {
   const floor = floorOf(s);
-  return floor.temps[pos] + gearWarmth(s.bag) + (nearFire(floor, pos) ? B.fireWarmth : 0);
+  return floor.temps[pos] + gearWarmth(s.bag, floor.temps[pos], rulesOf(s).oneCoat) + (nearFire(floor, pos) ? B.fireWarmth : 0);
 }
 
 export const contextOf = (s: GameState): StepContext => ({

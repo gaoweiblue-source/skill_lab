@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { bagCells } from "../core/bag";
 import type { Stat } from "../core/types";
 import { BALANCE } from "../data/balance";
-import { ITEMS, type Bag, type ItemId } from "../data/items";
+import { ITEMS, STORY_DESC, type Bag, type ItemId } from "../data/items";
 import { ITEM_ART, STAT_ART } from "../render/icons";
 import { spriteUrl } from "../render/sprite-url";
 
@@ -14,13 +14,7 @@ export const StatIcon = ({ stat }: { stat: Stat }) => (
   <img className="icon" src={spriteUrl(STAT_ART[stat])} alt="" draggable={false} />
 );
 
-const RAW: Partial<Record<ItemId, string>> = {
-  crystal: "素材。透亮，磨平了能聚光",
-  coin: "素材。眼下还用不上，先收着",
-  fossil: "素材。很沉，眼下还用不上",
-};
-/** 换分的战利品在故事里是素材，说明不一样。 */
-export const describeItem = (item: ItemId, story = false): string => (story && RAW[item]) || ITEMS[item].desc;
+export const describeItem = (item: ItemId, story = false): string => (story && STORY_DESC[item]) || ITEMS[item].desc;
 
 export function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
   const over = value > max;
