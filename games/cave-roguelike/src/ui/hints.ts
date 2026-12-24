@@ -34,7 +34,7 @@ export function dangerHint(run: GameState): Hint | null {
   if (hazard?.kind === "thinIce") {
     return iceHolds(run)
       ? { text: "薄冰：你够轻，踩得住", urgent: false }
-      : { text: `薄冰：负重 ${bagWeight(run.bag)} kg，踩上去会破（${effectText(HAZARDS.thinIce.damage)}）`, urgent: true };
+      : { text: `薄冰：负重 ${bagWeight(run.bag, run.story?.worn)} kg，踩上去会破（${effectText(HAZARDS.thinIce.damage)}）`, urgent: true };
   }
   if (hazard) return { text: `岩顶松动，踩上去会落石（${effectText(hazardDamage(run, "rockfall"))}）`, urgent: true };
 

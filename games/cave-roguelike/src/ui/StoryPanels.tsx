@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { fits, withItem } from "../core/bag";
+import { withItem } from "../core/bag";
+import { fitsIn } from "../core/equip";
 import { canCamp, floorOf, nearFire } from "../core/game";
 import { canPass, spotHere, toolFor } from "../core/spots";
 import { STATS, type GameState } from "../core/types";
@@ -29,7 +30,7 @@ export function CavePanel({ run, close }: { run: GameState; close: () => void })
           ? "这里摆不开，换一块空地再拼。"
           : r.hot && !nearFire(floorOf(run), run.pos)
             ? "这个要用火。先扎营生火，再在火边拼。"
-            : fits(withItem(withItem(withItem(run.bag, r.a, -1), r.b, -1), r.id, 1))
+            : fitsIn(run, withItem(withItem(withItem(run.bag, r.a, -1), r.b, -1), r.id, 1))
               ? null
               : "背包装不下，先丢点东西。"
       }

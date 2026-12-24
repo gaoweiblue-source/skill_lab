@@ -1,7 +1,9 @@
-import { NEW_STORY, settleTrip, spent, type Story } from "../core/journey";
+import { dress, trimWorn } from "../core/equip";
+import { currentChapter, NEW_STORY, settleTrip, spent, type Story } from "../core/journey";
 import { CELLS } from "../core/grid";
 import type { GameState, Lost } from "../core/types";
-import { ALL_ITEM_IDS, emptyBag, type Bag } from "../data/items";
+import { fitsSlot, SLOTS, type Slot, type Worn } from "../data/equipment";
+import { ALL_ITEM_IDS, emptyBag, makeBag, type Bag, type ItemId } from "../data/items";
 import { RECIPE_IDS } from "../data/recipes";
 import { CHAPTER_IDS, CHAPTERS, SPOT_IDS, type ChapterId } from "../data/story";
 import { SCENE_IDS } from "../data/scenes";
@@ -12,7 +14,7 @@ import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from
  * 故事存档的版本。加了旧版不认识的内容（章节、物品、配方、地点）也要加 1，
  * 并在 migrate 里写清怎么从上一版升上来；tests/fixtures/saves/story-v*.json 是各版的真实样本。
  */
-export const STORY_VERSION = 2;
+export const STORY_VERSION = 3;
 export const STORY_KEY = "cave-roguelike/story";
 export const STORY_RUN_KEY = "cave-roguelike/story-run";
 export const STORY_OWNER_KEY = "cave-roguelike/story-owner";
@@ -38,6 +40,7 @@ const isBag = (v: unknown): v is Partial<Bag> => isObject(v) && Object.entries(v
 const isAttrs = (v: unknown): v is Story["attrs"] => isObject(v) && ATTR_IDS.every((id) => isCount(v[id]) && (v[id] as number) <= ATTR_MAX);
 const isMaps = (v: unknown): boolean => Array.isArray(v) && v.every((m) => m === "" || (typeof m === "string" && m.length === CELLS / 4 && /^[0-9a-f]+$/.test(m)));
 const isChapter = (v: unknown): v is ChapterId => oneOf(CHAPTER_IDS, v);
+const isWorn = (v: unknown): v is Worn => isObject(v) && Object.entries(v).every(([slot, id]) => oneOf(SLOTS, slot) && oneOf(ALL_ITEM_IDS, id) && fitsSlot(id as ItemId, slot as Slot));
 const isLost = (v: unknown): v is Lost | null =>
   v === null || (isObject(v) && isChapter(v.chapter) && isCount(v.layer) && v.layer >= 1 && v.layer <= CHAPTERS[v.chapter].layers.length && isCell(v.pos) && isBag(v.items));
 
@@ -58,13 +61,14 @@ function isStory(v: unknown): v is Story {
     isObject(v.choices) &&
     Object.entries(v.choices).every(([id, picked]) => oneOf(SCENE_IDS, id) && typeof picked === "string") &&
     isBag(v.pack) &&
+    isWorn(v.worn) &&
     (v.lastRunId === null || typeof v.lastRunId === "string")
   );
 }
 
 function isTrip(v: unknown): v is GameState {
   if (!isRun(v) || !isObject(v.story)) return false;
-  const { chapter, attrs, taken, recipes, done, maps, lost } = v.story;
+  const { chapter, attrs, taken, recipes, done, maps, lost, worn } = v.story;
   return (
     isChapter(chapter) &&
     v.floors.length <= CHAPTERS[chapter].layers.length &&
@@ -74,7 +78,8 @@ function isTrip(v: unknown): v is GameState {
     listOf(RECIPE_IDS, recipes) &&
     listOf(SPOT_IDS, done) &&
     isMaps(maps) &&
-    isLost(lost)
+    isLost(lost) &&
+    isWorn(worn)
   );
 }
 
@@ -90,8 +95,23 @@ function toSecond(key: string, value: unknown): unknown {
   return { ...value, floors };
 }
 
+/**
+ * 第 2 版 → 第 3 版：多了装备格。已有的装备按能穿的穿上（灯进手里，斗篷和背带上身），
+ * 只从带着的东西里穿，所以负重只减不增。
+ */
+function toThird(key: string, value: unknown): unknown {
+  if (!isObject(value)) return value;
+  if (key === STORY_KEY) {
+    const chapter = CHAPTERS[currentChapter({ ...NEW_STORY, cleared: Array.isArray(value.cleared) ? (value.cleared as ChapterId[]) : [] })];
+    return { ...value, worn: dress(makeBag(isBag(value.pack) ? value.pack : {}), chapter.layers[0].temp) };
+  }
+  if (!isObject(value.story) || !Array.isArray(value.floors)) return value;
+  const floor = value.floors[(value.layer as number) - 1] as { temps?: number[] } | undefined;
+  return { ...value, story: { ...value.story, worn: dress(makeBag(isBag(value.bag) ? value.bag : {}), floor?.temps?.[value.pos as number]) } };
+}
+
 /** 从旧版本一步步升上来，以后每加一版在这里补一步。认不出的版本返回 undefined。 */
-const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond };
+const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond, 2: toThird };
 function migrate(key: string, value: unknown, version: number): unknown {
   let next: unknown = value;
   for (let v = version; v < STORY_VERSION; v++) next = STEPS[v]?.(key, next);
@@ -127,14 +147,17 @@ export function loadStory(store: Store): LoadedStory {
     if (main.state === "newer" || trip.state === "newer") return { story: NEW_STORY, run: null, issue: "newer" };
     let story = NEW_STORY;
     let issue: StoryIssue = null;
-    if (main.state === "ok" && isStory(main.value)) story = { ...main.value, pack: { ...emptyBag(), ...main.value.pack } };
+    if (main.state === "ok" && isStory(main.value)) {
+      const pack = { ...emptyBag(), ...main.value.pack };
+      story = { ...main.value, pack, worn: trimWorn(main.value.worn, pack) };
+    }
     else if (main.state !== "none") {
       issue = "broken";
       setAside(store, STORY_KEY);
     }
     const run = trip.state === "ok" ? addNewItems(trip.value) : null;
     if (isTrip(run)) {
-      if (run.id !== story.lastRunId) return { story, run, issue };
+      if (run.id !== story.lastRunId) return { story, run: { ...run, story: { ...run.story!, worn: trimWorn(run.story!.worn, run.bag) } }, issue };
       store.removeItem(STORY_RUN_KEY);
     } else if (trip.state !== "none") {
       issue ??= "brokenRun";

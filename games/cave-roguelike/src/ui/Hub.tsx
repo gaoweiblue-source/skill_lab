@@ -9,6 +9,7 @@ import { ATTR_IDS, ATTR_MAX, ATTRS } from "../data/story-rules";
 import { Screen } from "../render/renderer";
 import { TitleScene } from "../render/title";
 import { Craft } from "./Craft";
+import { HubEquip } from "./HubEquip";
 import { listItems } from "./messages";
 import { Dialog } from "./parts";
 import { useGame } from "./store";
@@ -16,7 +17,7 @@ import { useStory } from "./story";
 import { Talk } from "./Talk";
 import { Workshop } from "./Workshop";
 
-type Open = "attrs" | "craft" | "journal" | "split" | "restart" | null;
+type Open = "attrs" | "craft" | "gear" | "journal" | "split" | "restart" | null;
 
 /** 阿棠此刻想说的一句。 */
 function greeting(s: Story): string {
@@ -76,10 +77,13 @@ export function Hub() {
           </button>
           <div className="row split">
             <button onClick={() => setOpen("craft")}>拼合台</button>
+            <button onClick={() => setOpen("gear")}>装备</button>
+            {luda && <button onClick={() => setOpen("split")}>鲁大</button>}
+          </div>
+          <div className="row split">
             <button className={free ? "on" : ""} onClick={() => setOpen("attrs")}>
               属性{free ? `（剩 ${free} 点）` : ""}
             </button>
-            {luda && <button onClick={() => setOpen("split")}>鲁大</button>}
             <button onClick={() => setOpen("journal")}>手记</button>
           </div>
           <div className="row split">
@@ -101,7 +105,8 @@ export function Hub() {
           onClose={close}
         />
       )}
-      {open === "split" && <Workshop stash={story.stash} onSplit={split} onClose={close} />}
+      {open === "gear" && <HubEquip onClose={close} />}
+      {open === "split" && <Workshop stash={story.stash} worn={story.worn} onSplit={split} onClose={close} />}
       {open === "restart" && (
         <Dialog title="从头再来" onClose={close}>
           <p>会清空故事的全部进度：属性、配方、仓库和地图。肉鸽探险的记录不受影响。</p>
@@ -168,7 +173,7 @@ function pending(story: Story): { chapter: ChapterId; layer: number; id: SpotId 
     (story.maps[chapter] ?? []).flatMap((map, i) => {
       if (!map) return [];
       const { seed, layers } = CHAPTERS[chapter];
-      const floor = makeFloor({ seed, cave: layers[i].cave, story: { chapter, attrs: story.attrs, taken: {}, recipes: [], done: [], maps: story.maps[chapter]!, lost: null } }, i + 1);
+      const floor = makeFloor({ seed, cave: layers[i].cave, story: { chapter, attrs: story.attrs, taken: {}, recipes: [], done: [], maps: story.maps[chapter]!, lost: null, worn: {} } }, i + 1);
       return floor.spots!.filter((o) => SPOTS[o.id].needs && !story.done.includes(o.id) && floor.seen[o.pos]).map((o) => ({ chapter, layer: i + 1, id: o.id }));
     }),
   );

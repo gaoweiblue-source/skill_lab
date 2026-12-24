@@ -10,6 +10,8 @@
 
 标题页还有**故事模式**：引火人老岑进洞未归，主角阿禾一章一章往下找。现在有序章和前三章。每章是一张固定的地图，走过的路会记住；完成目标得 1 点属性，自己分配；捡来的东西两两拼合成新的，救回鲁大以后还能请他把装备拆开。带着新工具重返旧章节，能打开当初过不去的侧室。倒下了不会重来，装备、配方和地图都在，只有这一趟捡的东西掉在原地，下次能捡回来。两种模式的存档互不影响。
 
+故事模式里身上有八个格子：头盔、上衣、裤子、斗篷、左手、右手、鞋、背包（头盔、上衣、裤子和鞋的装备还没加进来）。灯要拿在手里才亮，斗篷穿上才保暖，皮背带和索具背上才省力；钩绳和骨镐放在背包里照样能用。穿戴的东西不占背包格，身上穿的重量算一半，手里拿的算全重。火塘、备包页和洞里都能换装（键盘按 V），洞里要在空地上，换一件花 1 回合。肉鸽模式没有这些。
+
 电脑用键盘和鼠标玩；手机和平板横竖屏都能玩，最窄 360 像素。
 
 ## 运行
@@ -27,7 +29,7 @@ npm run dev        # http://localhost:5199
 | `npm run build` | 类型检查并构建到 `dist/`，可放到任意静态托管 |
 | `npm run build:offline` | 构建后合成单个 HTML（默认 `dist/深洞余火.html`，也可以 `npm run build:offline -- /想要的/路径.html`），断网双击就能玩 |
 | `npm test` | 单元、地图生成、存档、解锁、种子和平衡测试 |
-| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，用键盘和手机横竖屏走完故事的序章到第三章（包括拿旧版存档接着玩），在桌面和手机横竖屏下量每个列表的按钮和数字是否完整、对齐，以及 32 色、各级缩放和实际声音输出；`PW_BROWSER=webkit npx playwright test layout` 换成 Safari 的内核量一遍（先运行 `npx playwright install webkit`） |
+| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，用键盘和手机横竖屏走完故事的序章到第三章（包括拿旧版存档接着玩），把旧版存档逐份打开换装，在桌面和手机横竖屏下量每个列表的按钮和数字是否完整、对齐，以及 32 色、各级缩放和实际声音输出；`PW_BROWSER=webkit npx playwright test layout` 换成 Safari 的内核量一遍（先运行 `npx playwright install webkit`） |
 | `npm run balance` | 让机器人每组跑 1000 局，分别打印初始物品和全部解锁时的生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
 | `npm run balance:story` | 机器人每组跑 1000 局故事各章，打印预期属性、不加点、不带对应衣物、四项全满时的生还率，约半小时；`npm run balance:story 200 ice,hot` 只跑第二、三章各 200 局 |
 | `npm run lint` | 代码检查 |
@@ -53,7 +55,7 @@ npm run dev        # http://localhost:5199
 
 调平衡时改 `src/data/balance.ts`，再运行 `npm run balance`。解锁门槛在 `src/data/unlocks.ts`。
 
-故事要改的东西都在 `src/data/`：`story.ts` 是各章的气温、地点、字条和摆放的素材，`scenes.ts` 是火塘边的对话和选择，`recipes.ts` 是配方和线索，`story-rules.ts` 是属性和装备的数值。各章合适的背包和预期的加点写在 `tools/story-packs.ts`，改完运行 `npm run balance:story`。
+故事要改的东西都在 `src/data/`：`story.ts` 是各章的气温、地点、字条和摆放的素材，`scenes.ts` 是火塘边的对话和选择，`recipes.ts` 是配方和线索，`story-rules.ts` 是属性和装备的数值，`equipment.ts` 是八个格子和什么能穿在哪。各章合适的背包和预期的加点写在 `tools/story-packs.ts`，改完运行 `npm run balance:story`。
 
 改了地图生成，就要把 `src/core/seed.ts` 的 `MAP_VERSION` 加 1，旧种子才会提示版本不符，而不是给出另一张图；`tests/meta.test.ts` 的地图指纹会提醒。
 
@@ -63,4 +65,4 @@ npm run dev        # http://localhost:5199
 
 **故事存档带版本号。** 加了旧版不认识的章节、地点、物品或配方，就把 `src/save/story.ts` 的 `STORY_VERSION` 加 1，并在同一个文件的 `STEPS` 里写怎么从上一版升级。已发布的名字和章节种子不能改，否则玩家的存档会对不上；`tests/story.test.ts` 的地图指纹会提醒。
 
-`tests/fixtures/saves/story-v*.json` 是各版本在浏览器里玩出来的真实存档，每一份都要能读、能接着玩。升版本时把 `e2e/story.spec.ts` 里的样本文件名改成新版本，再运行 `SAVE_SAMPLES=1 npx playwright test story` 留下新样本，旧样本不要删。
+`tests/fixtures/saves/story-v*.json` 是各版本在浏览器里玩出来的真实存档，每一份都要能读、能接着玩。升版本后运行 `SAVE_SAMPLES=1 npx playwright test story` 留下新版本的样本，旧样本不要删。

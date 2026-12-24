@@ -136,8 +136,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   brokenLamp: { name: "摔裂的灯", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
 };
 
-/** 换分的战利品在故事里是素材，说明不一样。 */
+/** 故事里说法不一样的：换分的战利品是素材；灯和衣物要拿在手上、穿在身上才起作用。 */
 export const STORY_DESC: Partial<Record<ItemId, string>> = {
+  lamp: "拿在手里照亮 4 格，没光精神掉 3 倍",
+  cloak: "穿上体感 +6°C，热的地方别穿",
+  mantle: "穿上体感 -3°C，冷的地方别穿",
+  grapple: "能过断崖，放背包里也能用",
+  pick: "能凿开冰门和侧室，每次力量 -6；放背包里也能用",
+  strap: "背上以后，开始吃力的负重 +2.5 kg",
+  rig: "能过断崖；背上以后吃力负重 +2.5 kg，落石伤害减半",
+  minerLamp: "拿在手里能照 5 格",
+  everLamp: "拿在手里照 5 格，灯油多用一倍，没油也有微光",
   crystal: "素材。透亮，磨平了能聚光",
   coin: "素材。前人留下的，磨得发亮",
   fossil: "素材。很沉，比铁还硬",

@@ -406,8 +406,13 @@ input::placeholder {
 .store li > :not(div),
 .attrs li > :not(div),
 .recipes li > :not(div),
-.detail > :not(div:first-of-type) {
+.detail > :not(div:first-of-type, p) {
   flex: none;
+}
+/* 没选中东西时的整段说明要换行，不能撑出框外。 */
+.detail > p {
+  flex: 1;
+  min-width: 0;
 }
 .store small,
 .detail small {
@@ -1055,6 +1060,100 @@ em {
 }
 .spot p {
   flex: 1;
+}
+
+/* 装备页：左边是身上的八格，右边是能换进这一格的东西。 */
+.equip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(10 * var(--u));
+}
+.equip > section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  min-width: 0;
+}
+.doll {
+  display: grid;
+  grid-template-areas:
+    ". head ."
+    "left top right"
+    "cloak legs back"
+    ". shoes .";
+  grid-template-columns: repeat(3, calc(44 * var(--u)));
+  justify-content: center;
+  gap: calc(2 * var(--u));
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(1 * var(--u)) 0;
+  line-height: 1.1;
+}
+.slot i {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  background: #332a38;
+}
+.doll [data-slot="head"] {
+  grid-area: head;
+}
+.doll [data-slot="top"] {
+  grid-area: top;
+}
+.doll [data-slot="legs"] {
+  grid-area: legs;
+}
+.doll [data-slot="cloak"] {
+  grid-area: cloak;
+}
+.doll [data-slot="left"] {
+  grid-area: left;
+}
+.doll [data-slot="right"] {
+  grid-area: right;
+}
+.doll [data-slot="shoes"] {
+  grid-area: shoes;
+}
+.doll [data-slot="back"] {
+  grid-area: back;
+}
+.equip .meter b {
+  min-width: calc(50 * var(--u));
+}
+.gear-options button {
+  width: max(calc(42 * var(--u)), var(--tap));
+  padding: 0;
+  min-height: max(calc(18 * var(--u)), 24px);
+  white-space: nowrap;
+}
+.wearing {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  min-height: calc(18 * var(--u));
+}
+.wearing b {
+  margin-left: auto;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.wearing span {
+  white-space: nowrap;
+}
+/* 手机上身上的格子排成两行四列，竖屏时列表排在下面。 */
+[data-layout="portrait"] .equip {
+  grid-template-columns: 1fr;
+}
+:root:not([data-layout="wide"]) .doll {
+  grid-template-areas: none;
+  grid-template-columns: repeat(4, minmax(var(--tap), calc(40 * var(--u))));
+}
+:root:not([data-layout="wide"]) .doll .slot {
+  grid-area: auto;
 }
 
 /* 触屏和窄屏 */

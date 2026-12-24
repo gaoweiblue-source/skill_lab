@@ -22,7 +22,7 @@ export function HelpText() {
   const touch = useLayout((s) => s.touch);
   const { guide, restartGuide, run } = useGame();
   const story = !!run?.story;
-  const keys = story ? [...KEYS.filter(([key]) => key !== "J"), ["R", "拼合"], ["6", "药膏"], ["7", "热菌汤"], ["8", "炖锅"]] : KEYS;
+  const keys = story ? [...KEYS.filter(([key]) => key !== "J"), ["R", "拼合"], ["V", "装备"], ["6", "药膏"], ["7", "热菌汤"], ["8", "炖锅"]] : KEYS;
   const fresh = !guide.off && !guide.done.length;
   return (
     <>
@@ -41,6 +41,8 @@ export function HelpText() {
         <dd>没法打，只能绕开、举火吓退或硬闯。它们怕篝火。</dd>
         {story ? (
           <>
+            <dt>装备</dt>
+            <dd>灯要拿在手里才亮。身上穿的不占背包格，重量算一半；手里拿的算全重。在空地上换一件花 1 回合。</dd>
             <dt>拼合</dt>
             <dd>捡到的东西可以两两拼合，在空地上花 1 回合。拼不成不会少东西。</dd>
             <dt>倒下</dt>

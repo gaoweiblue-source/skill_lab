@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { wornCount } from "../core/bag";
 import { partsOf } from "../core/journey";
 import { ALL_ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 import { kindOf } from "../data/recipes";
+import type { Worn } from "../data/equipment";
 import { LUDA, SPEAKERS } from "../data/scenes";
 import { spriteUrl } from "../render/sprite-url";
 import { PORTRAITS } from "../render/story-art";
@@ -9,7 +11,7 @@ import { Dialog, ItemIcon } from "./parts";
 import { playCues } from "./sound";
 
 /** 鲁大把仓库里的装备拆回原来的两件。 */
-export function Workshop({ stash, onSplit, onClose }: { stash: Partial<Bag>; onSplit: (item: ItemId) => boolean; onClose: () => void }) {
+export function Workshop({ stash, worn, onSplit, onClose }: { stash: Partial<Bag>; worn: Worn; onSplit: (item: ItemId) => boolean; onClose: () => void }) {
   const gear = ALL_ITEM_IDS.filter((id) => stash[id] && partsOf(id));
   const [split, setSplit] = useState<{ item: ItemId; count: number } | null>(null);
   const said = split ? LUDA.done[split.count % LUDA.done.length] : gear.length ? LUDA.idle : LUDA.none;
@@ -35,7 +37,10 @@ export function Workshop({ stash, onSplit, onClose }: { stash: Partial<Bag>; onS
               <b>
                 {ITEMS[id].name} ×{stash[id]}
               </b>
-              <small>拆成{partsText(id)}</small>
+              <small>
+                拆成{partsText(id)}
+                {wornCount(worn, id) > 0 && "。身上有一件"}
+              </small>
             </div>
             <button aria-label={`拆开${ITEMS[id].name}`} onClick={() => take(id)}>
               拆开

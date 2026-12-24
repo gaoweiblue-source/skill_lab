@@ -1,6 +1,7 @@
 import { STATS, type GameEvent, type Reject, type Stat, type Stats } from "../core/types";
 import { HAZARDS, type BeastKind, type HazardKind } from "../data/dangers";
 import { USE } from "../core/use";
+import { HANDS } from "../data/equipment";
 import { press } from "./layout";
 import { ALL_ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 import { RECIPES } from "../data/recipes";
@@ -51,6 +52,7 @@ const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
   needFire: "要在篝火旁边才能做。",
   plotItem: "这个丢不得。",
   needTool: "现在过不去，得有合适的工具。",
+  worn: "这件穿在身上，先卸下来。",
 };
 
 export type Tone = "plain" | "good" | "bad";
@@ -173,6 +175,9 @@ export function describe(event: GameEvent): Message | null {
       return say("浓烟呛人，附近的野兽夹着尾巴跑了。", "good");
     case "hushed":
       return say("香气漫开，这一层静了下来。野兽都睡着了，你走之前不会醒。", "good");
+    case "equipped":
+      if (event.item) return say(`${HANDS.includes(event.slot) ? "拿上" : "穿上"}${ITEMS[event.item].name}。`);
+      return say(`把${ITEMS[event.old!].name}收进背包。`);
     case "moved":
     case "died":
     case "escaped":

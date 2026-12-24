@@ -1,9 +1,11 @@
+import { fitsSlot, HANDS, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../data/items";
 import { isPlot, kindOf, RECIPES, SUPPLY_IDS, type RecipeId } from "../data/recipes";
 import { SCENE_IDS, SCENES, type SceneId } from "../data/scenes";
 import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../data/story";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS, type AttrId, type Attrs } from "../data/story-rules";
-import { fits } from "./bag";
+import { fits, withItem, wornCount } from "./bag";
+import { assign, dress, settleWorn, trimWorn } from "./equip";
 import { recipeOf } from "./craft";
 import { packSeen } from "./floors";
 import { begin } from "./game";
@@ -31,6 +33,8 @@ export interface Story {
   falls: number;
   /** 上次备包的选择。 */
   pack: Bag;
+  /** pack 里穿在身上、拿在手里的那几件。 */
+  worn: Worn;
   /** 最近结算的一趟，防止重复结算。 */
   lastRunId: string | null;
 }
@@ -49,6 +53,7 @@ export const NEW_STORY: Story = {
   trips: 0,
   falls: 0,
   pack: STANDARD_PACK,
+  worn: dress(STANDARD_PACK),
   lastRunId: null,
 };
 
@@ -109,12 +114,82 @@ export function hear(s: Story, id: SceneId, picked?: string): Story {
 /** 出发时每样最多能带几件。 */
 export const supplyOf = (s: Story, id: ItemId): number => ((SUPPLY_IDS as readonly ItemId[]).includes(id) ? ITEMS[id].packMax : (s.stash[id] ?? 0));
 
-export const canTake = (s: Story, bag: Bag): boolean => fits(bag) && ALL_ITEM_IDS.every((id) => Number.isInteger(bag[id]) && bag[id] >= 0 && bag[id] <= supplyOf(s, id));
+export const canTake = (s: Story, bag: Bag, worn: Worn = dress(bag)): boolean => fits(bag, worn) && ALL_ITEM_IDS.every((id) => Number.isInteger(bag[id]) && bag[id] >= 0 && bag[id] <= supplyOf(s, id));
+
+const withinSupply = (s: Story, bag: Bag): Bag => makeBag(pickItems((id) => Math.min(bag[id], supplyOf(s, id))));
 
 /** 仓库变了以后，上次的选择里拿不出来的部分去掉。 */
-export function trimPack(s: Story, bag: Bag): Bag {
-  const next = makeBag(pickItems((id) => Math.min(bag[id], supplyOf(s, id))));
-  return canTake(s, next) ? next : emptyBag();
+export function trimPack(s: Story, bag: Bag, worn: Worn = s.worn): Bag {
+  const next = withinSupply(s, bag);
+  return canTake(s, next, trimWorn(worn, next)) ? next : emptyBag();
+}
+
+/** 备包时改带什么：拿走的从身上摘掉，新带上、能穿的补进空格。装不下返回 null。 */
+export function repack(s: Story, pack: Bag, next: Bag): { pack: Bag; worn: Worn } | null {
+  const worn = settleWorn(s.worn, pack, next);
+  return canTake(s, next, worn) ? { pack: next, worn } : null;
+}
+
+/**
+ * 在火塘换一格（null 是卸下）。没带着的从仓库取；换下来的放回仓库；
+ * 卸下的放进背包，背包装不下才放回仓库。
+ */
+export function wearAtHub(s: Story, slot: Slot, item: ItemId | null): Story | Reject {
+  const worn = trimWorn(s.worn, s.pack);
+  let pack = s.pack;
+  if (item) {
+    const inPack = pack[item] > wornCount(worn, item) || (HANDS.includes(slot) && HANDS.some((hand) => hand !== slot && worn[hand] === item));
+    if (!inPack) {
+      if (pack[item] >= supplyOf(s, item)) return "noItem";
+      pack = withItem(pack, item, 1);
+    }
+  }
+  const next = assign(pack, worn, slot, item);
+  if (next === "nothing" || next === "notUsable" || next === "noItem") return next;
+  const old = worn[slot];
+  const dropped = old && wornCount(next, old) < wornCount(worn, old) ? old : null;
+  if (dropped && (item || !fits(pack, next))) pack = withItem(pack, dropped, -1);
+  return fits(pack, next) ? { ...s, pack, worn: next } : "tooHeavy";
+}
+
+/**
+ * 仓库里拼过、拆过以后，身上跟着换：用掉的那件换成由它变来的那件。
+ * 还有多余的可用时身上不动，灯除外——拼出来的灯总是更好。
+ */
+function refit(s: Story, stash: Partial<Bag>, used: readonly ItemId[], made: readonly ItemId[], upgrade: boolean): Story {
+  const next = { ...s, stash };
+  let pack = s.pack;
+  let worn = trimWorn(s.worn, s.pack);
+  let changed = false;
+  for (const slot of SLOTS) {
+    const old = worn[slot];
+    if (!old || !used.includes(old)) continue;
+    const spare = supplyOf(next, old) >= wornCount(worn, old) && !(upgrade && LAMP_IDS.includes(old));
+    const into = made.find((id) => fitsSlot(id, slot));
+    if (spare || (!into && supplyOf(next, old) >= wornCount(worn, old))) continue;
+    const loadout: Partial<Record<Slot, ItemId>> = { ...worn };
+    pack = withItem(pack, old, -1);
+    delete loadout[slot];
+    if (into) {
+      pack = withItem(pack, into, 1);
+      loadout[slot] = into;
+    }
+    worn = loadout;
+    changed = true;
+  }
+  // 拼出来的东西没地方穿、但原料是身上摘下来的，补进空格。
+  if (upgrade && changed) {
+    for (const id of made) {
+      const slot = SLOTS.find((sl) => !worn[sl] && fitsSlot(id, sl));
+      if (slot && !wornCount(worn, id) && supplyOf(next, id) > pack[id]) {
+        pack = withItem(pack, id, 1);
+        worn = { ...worn, [slot]: id };
+      }
+    }
+  }
+  pack = withinSupply(next, pack);
+  if (!fits(pack, trimWorn(worn, pack))) [pack, worn] = [withinSupply(next, s.pack), s.worn];
+  return { ...next, pack, worn: trimWorn(worn, pack) };
 }
 
 /** 火塘的拼合台：总有火，基础物资和空水袋不限量，拼好的放进仓库。 */
@@ -126,7 +201,8 @@ export function combineAtHub(s: Story, a: ItemId, b: ItemId): { story: Story; it
   const used = (id: ItemId) => (isFree(id) ? 0 : Number(id === a) + Number(id === b));
   const stash = pickItems((id) => (s.stash[id] ?? 0) - used(id) + Number(id === recipe.id));
   const first = !s.recipes.includes(recipe.id);
-  return { story: { ...s, stash, recipes: first ? [...s.recipes, recipe.id] : s.recipes }, item: recipe.id, first };
+  const story = refit(s, stash, [a, b], [recipe.id], true);
+  return { story: { ...story, recipes: first ? [...s.recipes, recipe.id] : s.recipes }, item: recipe.id, first };
 }
 
 /** 鲁大在不在火塘边。 */
@@ -140,13 +216,14 @@ export function splitAtHub(s: Story, item: ItemId): Story | Reject {
   if (!hasSplitter(s) || !parts) return "noBlend";
   if (!s.stash[item]) return "noItem";
   const back = (id: ItemId) => (isFree(id) ? 0 : Number(id === parts.a) + Number(id === parts.b));
-  return { ...s, stash: pickItems((id) => (s.stash[id] ?? 0) - Number(id === item) + back(id)) };
+  return refit(s, pickItems((id) => (s.stash[id] ?? 0) - Number(id === item) + back(id)), [item], [parts.a, parts.b], false);
 }
 
-/** 出发。仓库先不动，等这一趟结束再结算。entropy 只影响野兽和意外，不影响地图。 */
-export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entropy: number): GameState {
+/** 出发。仓库先不动，等这一趟结束再结算。entropy 只影响野兽和意外，不影响地图。没说穿什么就按能穿的都穿上。 */
+export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entropy: number, loadout: Worn = dress(bag, CHAPTERS[chapter].layers[0].temp)): GameState {
   if (!isOpen(s, chapter)) throw new Error("这一章还没开放");
-  if (!canTake(s, bag)) throw new Error("背包超出限制");
+  const worn = trimWorn(loadout, bag);
+  if (!canTake(s, bag, worn)) throw new Error("背包超出限制");
   return begin({
     id,
     seed: CHAPTERS[chapter].seed,
@@ -161,6 +238,7 @@ export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entro
       done: s.done,
       maps: s.maps[chapter] ?? [],
       lost: s.lost?.chapter === chapter ? s.lost : null,
+      worn,
     },
   });
 }
@@ -212,6 +290,21 @@ function dropSpot(run: GameState): number {
   return search.order.find((p) => isClear(floor, p)) ?? run.pos;
 }
 
+/** 回到火塘时身上还是这一趟结束时的样子；洞里拼出来的新装备继续穿着。 */
+function rewear(s: Story, worn: Worn): Story {
+  let pack = withinSupply(s, s.pack);
+  for (const slot of SLOTS) {
+    const id = worn[slot];
+    if (id && pack[id] < wornCount(worn, id) && supplyOf(s, id) > pack[id]) pack = withItem(pack, id, 1);
+  }
+  // 灯换成了更好的，原来那盏油灯不用再背着。
+  if (HANDS.some((h) => s.worn[h] === "lamp") && !HANDS.some((h) => worn[h] === "lamp") && HANDS.some((h) => LAMP_IDS.includes(worn[h]!)) && pack.lamp > 0) pack = withItem(pack, "lamp", -1);
+  const kept = trimWorn(worn, pack);
+  if (fits(pack, kept)) return { ...s, pack, worn: kept };
+  const before = trimPack(s, s.pack);
+  return { ...s, pack: before, worn: trimWorn(s.worn, before) };
+}
+
 /** 把结束的一趟并进长期进度。同一趟结算两次，结果不变。 */
 export function settleTrip(s: Story, run: GameState): Story {
   if (s.lastRunId === run.id) return s;
@@ -227,7 +320,7 @@ export function settleTrip(s: Story, run: GameState): Story {
   const delivered = new Set(settled.map((id) => SPOTS[id].gives));
   const items = left && Object.fromEntries(entries(left.items).filter(([id]) => !delivered.has(id)));
   const lost = left && items && Object.keys(items).length ? { ...left, items } : null;
-  return {
+  return rewear({
     ...s,
     points: s.points + points,
     cleared: cleared ? [...s.cleared, chapter] : s.cleared,
@@ -239,5 +332,5 @@ export function settleTrip(s: Story, run: GameState): Story {
     trips: s.trips + 1,
     falls: s.falls + (run.status === "dead" ? 1 : 0),
     lastRunId: run.id,
-  };
+  }, run.story!.worn);
 }

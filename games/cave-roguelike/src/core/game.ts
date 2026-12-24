@@ -5,9 +5,10 @@ import { isPlot } from "../data/recipes";
 import type { SiteKind } from "../data/sites";
 import type { SpotId } from "../data/story";
 import { GEAR } from "../data/story-rules";
-import { canPack, fits, withItem } from "./bag";
+import { canPack, withItem, wornCount } from "./bag";
 import { beastAt, beastTooClose, endTurn, flare, hush, pushThrough, smoke, triggerHazard } from "./dangers";
 import { makeFloor } from "./floors";
+import { equip, fitsIn, withBag } from "./equip";
 import { at, DIRS, inMap, xOf, yOf } from "./grid";
 import { hasLamp, rulesOf } from "./rules";
 import { choose, siteHere } from "./sites";
@@ -110,21 +111,21 @@ const filledBag = (bag: Bag, count: number): Bag => withItem(withItem(bag, "empt
 /** 脚下的物品堆；有多堆时优先拿得动的，避免被重物挡住。 */
 function pileHere(s: GameState): Pile | undefined {
   const here = floorOf(s).piles.filter((p) => p.pos === s.pos);
-  return here.find((p) => fits(withItem(s.bag, p.item, 1))) ?? here[0];
+  return here.find((p) => fitsIn(s, withItem(s.bag, p.item, 1))) ?? here[0];
 }
 
 /** 脚下能做的事，按拾取、事件、取水、上下楼的顺序取第一个。 */
 export function interactionAt(s: GameState): Interaction | null {
   const floor = floorOf(s);
   const pile = pileHere(s);
-  if (pile) return { type: "pick", item: pile.item, fits: fits(withItem(s.bag, pile.item, 1)) };
+  if (pile) return { type: "pick", item: pile.item, fits: fitsIn(s, withItem(s.bag, pile.item, 1)) };
   const site = siteHere(s);
   if (site) return { type: "site", kind: site.kind };
   const spot = spotHere(s);
   if (spot) return { type: "spot", id: spot.id };
   const spring = floor.springs.find((p) => p.pos === s.pos);
   if (spring && spring.left > 0) {
-    if (s.bag.emptyBag > 0 && fits(filledBag(s.bag, 1))) return { type: "fill", left: spring.left };
+    if (s.bag.emptyBag > 0 && fitsIn(s, filledBag(s.bag, 1))) return { type: "fill", left: spring.left };
     if (s.stats.water < B.statMax) return { type: "drink", left: spring.left };
   }
   if (s.pos === floor.down) return { type: "down" };
@@ -141,7 +142,7 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
       const pile = pileHere(s)!;
       let bag = s.bag;
       let count = 0;
-      while (count < pile.count && fits(withItem(bag, pile.item, 1))) {
+      while (count < pile.count && fitsIn(s, withItem(bag, pile.item, 1))) {
         bag = withItem(bag, pile.item, 1);
         count++;
       }
@@ -149,7 +150,7 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
       const left = pile.count - count;
       const piles = floor.piles.flatMap((p) => (p !== pile ? [p] : left ? [{ ...p, count: left }] : []));
       events.push({ type: "picked", item: pile.item, count });
-      return idle(withFloor({ ...s, bag }, { piles }), events);
+      return idle(withFloor(withBag(s, bag), { piles }), events);
     }
     case "site":
     case "spot":
@@ -157,7 +158,7 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
     case "fill":
     case "drink": {
       let count = target.type === "fill" ? Math.min(target.left, s.bag.emptyBag) : 1;
-      while (target.type === "fill" && !fits(filledBag(s.bag, count))) count--;
+      while (target.type === "fill" && !fitsIn(s, filledBag(s.bag, count))) count--;
       const springs = floor.springs.map((p) => (p.pos === s.pos ? { ...p, left: p.left - count } : p));
       let next = withFloor(s, { springs });
       if (target.type === "fill") {
@@ -202,6 +203,7 @@ function consume(s: GameState, item: ItemId, events: GameEvent[]): GameState | R
 function drop(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reject {
   if (s.bag[item] <= 0) return "noItem";
   if (isPlot(item)) return "plotItem";
+  if (s.story && s.bag[item] <= wornCount(s.story.worn, item)) return "worn";
   if (!canCamp(s)) return "badSpot";
   const floor = floorOf(s);
   const same = floor.piles.find((p) => p.pos === s.pos && p.item === item);
@@ -209,7 +211,7 @@ function drop(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reje
     ? floor.piles.map((p) => (p === same ? { ...p, count: p.count + 1 } : p))
     : [...floor.piles, { pos: s.pos, item, count: 1 }];
   events.push({ type: "dropped", item });
-  return withFloor({ ...s, bag: withItem(s.bag, item, -1) }, { piles });
+  return withFloor(withBag(s, withItem(s.bag, item, -1)), { piles });
 }
 
 export interface CampChoice {
@@ -283,10 +285,19 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
 }
 
 function toggleLamp(s: GameState, events: GameEvent[]): GameState | Reject {
-  if (!hasLamp(s.bag)) return "noLamp";
+  if (!hasLamp(s.bag, s.story?.worn)) return "noLamp";
   if (!s.lampOn && s.lampFuel <= 0 && s.bag.oil <= 0) return "noOil";
   events.push({ type: "lamp", on: !s.lampOn });
   return look({ ...s, lampOn: !s.lampOn }, events);
+}
+
+function changeGear(s: GameState, { slot, item }: Extract<Action, { type: "equip" }>, events: GameEvent[]): GameState | Reject {
+  if (!s.story) return "notUsable";
+  if (!canCamp(s)) return "badSpot";
+  const worn = equip(s.bag, s.story.worn, slot, item);
+  if (typeof worn === "string") return worn;
+  events.push({ type: "equipped", slot, item, old: s.story.worn[slot] ?? null });
+  return idle({ ...s, story: { ...s.story, worn } }, events);
 }
 
 function perform(s: GameState, action: Action, events: GameEvent[]): GameState | Reject {
@@ -304,6 +315,8 @@ function perform(s: GameState, action: Action, events: GameEvent[]): GameState |
       return drop(s, action.item, events);
     case "toggleLamp":
       return toggleLamp(s, events);
+    case "equip":
+      return changeGear(s, action, events);
     case "camp":
       return camp(s, action, events);
     case "flare": {

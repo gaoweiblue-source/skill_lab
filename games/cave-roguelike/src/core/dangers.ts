@@ -21,7 +21,7 @@ export const beastAt = (s: GameState, pos: number): Beast | undefined => floorOf
 
 export const ventPhase = (s: GameState, hazard: Hazard): number => (s.turns + hazard.offset) % VENT_CYCLE;
 
-export const iceHolds = (s: GameState): boolean => bagWeight(s.bag) <= ICE_HOLDS;
+export const iceHolds = (s: GameState): boolean => bagWeight(s.bag, s.story?.worn) <= ICE_HOLDS;
 
 /** 危险地形对现在的你有多疼。 */
 export function hazardDamage(s: GameState, kind: Hazard["kind"]): Partial<Stats> {
@@ -159,7 +159,7 @@ const beastsWithin = (s: GameState, range: number): Beast[] =>
 export const canFlare = (s: GameState): boolean => lampLit(s) && oilLeft(s) >= BEAST.flareOil;
 
 export function flare(s: GameState, events: GameEvent[]): GameState | Reject {
-  if (!hasLamp(s.bag)) return "noLamp";
+  if (!hasLamp(s.bag, s.story?.worn)) return "noLamp";
   if (!s.lampOn) return "lampOff";
   if (!canFlare(s)) return "noOil";
   const near = beastsWithin(s, BEAST.flareRange);
