@@ -3,7 +3,7 @@ import { art, mirror, recolor, type Art } from "./raster";
 
 // ---------- 角色 ----------
 
-const HEAD = {
+export const HERO_HEAD = {
   down: art(`
 ......kkkk......
 ....kkyYyykk....
@@ -125,7 +125,7 @@ export const HERO_ART: Record<Facing, HeroFrames> = (() => {
     const left = stack(BLANK, head, torso.a, LEGS.step);
     return { idle: [stand, breath], walk: [left, stack(head, torso[0], LEGS.stand, BLANK), mirror(left), stack(head, torso[0], LEGS.stand, BLANK)] };
   };
-  const { right: head } = HEAD;
+  const { right: head } = HERO_HEAD;
   const { right: body } = TORSO;
   const right: HeroFrames = {
     idle: [stack(BLANK, head, body[0], LEGS.sideStand), stack(BLANK, BLANK, head, body[0].slice(0, 4), LEGS.sideStand)],
@@ -137,7 +137,7 @@ export const HERO_ART: Record<Facing, HeroFrames> = (() => {
     ],
   };
   const flip = (frames: HeroFrames): HeroFrames => ({ idle: frames.idle.map(mirror), walk: frames.walk.map(mirror) });
-  return { down: upright(HEAD.down, TORSO.down), up: upright(HEAD.up, TORSO.up), right, left: flip(right) };
+  return { down: upright(HERO_HEAD.down, TORSO.down), up: upright(HERO_HEAD.up, TORSO.up), right, left: flip(right) };
 })();
 
 /** 跟在后面的鲁大：灰帽子、大胡子、旧皮袄。 */
@@ -150,7 +150,7 @@ export const LUDA_ART: Record<Facing, HeroFrames> = (() => {
 /** 坐在火边，标题画面用。 */
 export const SEATED_ART = stack(
   BLANK,
-  HEAD.right,
+  HERO_HEAD.right,
   TORSO.right[0].slice(0, 4),
   art(`
 ...kkk3333kkk...
