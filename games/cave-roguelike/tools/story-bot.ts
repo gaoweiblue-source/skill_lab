@@ -5,9 +5,9 @@ import { DIRS, flood, pathTo, route } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
 import { canPass, spotHere, spotOpen } from "../src/core/spots";
 import { Rng } from "../src/core/rng";
-import type { Action, GameState } from "../src/core/types";
+import type { Action, GameState, Spot } from "../src/core/types";
 import type { Bag, ItemId } from "../src/data/items";
-import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotDef } from "../src/data/story";
+import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotDef, type SpotId } from "../src/data/story";
 import { RECIPES, type Recipe, type RecipeId } from "../src/data/recipes";
 import { decide, type BotOptions } from "./bot";
 
@@ -53,7 +53,10 @@ const canDo = (s: GameState, def: SpotDef) => canPass(s, def) && s.stats.strengt
 export function goalFor(s: GameState, sides = false): number | undefined {
   const floor = floorOf(s);
   const { chapter } = s.story!;
-  const side = sides ? floor.spots!.find((o) => sidesOf(chapter).some((id) => id === o.id || CHAPTERS[chapter].layers.some((l) => l.spots.some((p) => p.id === id && typeof p.at === "object" && "behind" in p.at && p.at.behind === o.id))) && spotOpen(s, o) && canDo(s, SPOTS[o.id])) : undefined;
+  const behind = (gate: SpotId, id: SpotId) => CHAPTERS[chapter].layers.some((l) => l.spots.some((p) => p.id === id && typeof p.at === "object" && "behind" in p.at && p.at.behind === gate));
+  // 同一格有几处时，只看轮到的那一处：侧室没凿开，就还拿不到里面的东西。
+  const front = (o: Spot) => floor.spots!.find((p) => p.pos === o.pos && spotOpen(s, p)) === o;
+  const side = sides ? floor.spots!.find((o) => sidesOf(chapter).some((id) => id === o.id || behind(o.id, id)) && front(o) && canDo(s, SPOTS[o.id])) : undefined;
   if (side) return side.pos;
   if (s.bag[CHAPTERS[chapter].item] > 0) return floor.up;
   // 走完的章节重返，只为更深处还没拿的支线。
