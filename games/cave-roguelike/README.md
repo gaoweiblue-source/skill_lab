@@ -27,7 +27,7 @@ npm run dev        # http://localhost:5199
 | `npm run build` | 类型检查并构建到 `dist/`，可放到任意静态托管 |
 | `npm run build:offline` | 构建后合成单个 HTML（默认 `dist/深洞余火.html`，也可以 `npm run build:offline -- /想要的/路径.html`），断网双击就能玩 |
 | `npm test` | 单元、地图生成、存档、解锁、种子和平衡测试 |
-| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，用键盘和手机横竖屏走完故事的序章到第三章（包括拿旧版存档接着玩），以及 32 色、各级缩放和实际声音输出 |
+| `npm run test:e2e` | 用本机 Chrome 按真实按键跑三个洞窟通关、续玩、四种死亡和多标签页，用触屏在四种手机尺寸和一种平板尺寸各通关一局，检查解锁、种子、图鉴和引导，用键盘和手机横竖屏走完故事的序章到第三章（包括拿旧版存档接着玩），在桌面和手机横竖屏下量每个列表的按钮和数字是否完整、对齐，以及 32 色、各级缩放和实际声音输出；`PW_BROWSER=webkit npx playwright test layout` 换成 Safari 的内核量一遍（先运行 `npx playwright install webkit`） |
 | `npm run balance` | 让机器人每组跑 1000 局，分别打印初始物品和全部解锁时的生还率；`npm run balance 200 hot` 只跑热泉 200 局 |
 | `npm run balance:story` | 机器人每组跑 1000 局故事各章，打印预期属性、不加点、不带对应衣物、四项全满时的生还率，约半小时；`npm run balance:story 200 ice,hot` 只跑第二、三章各 200 局 |
 | `npm run lint` | 代码检查 |
