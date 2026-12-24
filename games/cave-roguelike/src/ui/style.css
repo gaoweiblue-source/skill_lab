@@ -285,6 +285,9 @@ input::placeholder {
   flex-direction: column;
   gap: calc(4 * var(--u));
 }
+[data-layout="wide"] .story-prep > section {
+  height: calc(326 * var(--u));
+}
 [data-layout="wide"] .col-cave {
   overflow-y: auto;
   scrollbar-color: var(--line) var(--ink);

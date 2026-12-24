@@ -56,6 +56,11 @@ export function goalFor(s: GameState, sides = false): number | undefined {
   const side = sides ? floor.spots!.find((o) => sidesOf(chapter).some((id) => id === o.id || CHAPTERS[chapter].layers.some((l) => l.spots.some((p) => p.id === id && typeof p.at === "object" && "behind" in p.at && p.at.behind === o.id))) && spotOpen(s, o) && canDo(s, SPOTS[o.id])) : undefined;
   if (side) return side.pos;
   if (s.bag[CHAPTERS[chapter].item] > 0) return floor.up;
+  // 走完的章节重返，只为更深处还没拿的支线。
+  if (s.story!.done.includes(CHAPTERS[chapter].goal)) {
+    const deeper = CHAPTERS[chapter].layers.slice(s.layer).some((l) => l.spots.some((o) => sidesOf(chapter).includes(o.id) && !s.story!.done.includes(o.id) && !s.bag[SPOTS[o.id].gives!]));
+    return sides && deeper ? floor.down! : floor.up;
+  }
   const target = floor.down ?? floor.spots!.find((o) => o.id === CHAPTERS[chapter].goal)!.pos;
   const gate = floor.spots!.find((o) => o.pos === target && SPOTS[o.id].needs && spotOpen(s, o));
   if (!gate || canPass(s, SPOTS[gate.id])) return target;

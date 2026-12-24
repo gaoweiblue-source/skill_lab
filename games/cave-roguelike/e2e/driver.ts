@@ -45,7 +45,7 @@ export interface Hands {
 }
 
 const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
-const USE_KEYS: Partial<Record<ItemId, string>> = { ration: "1", water: "2", herb: "3", tea: "4", jerky: "5", salve: "6", soup: "7", stew: "8" };
+const USE_KEYS: Partial<Record<ItemId, string>> = { ration: "1", water: "2", herb: "3", tea: "4", jerky: "5", salve: "6", soup: "7", stew: "8", coldWater: "9", clearTea: "0", smoke: "t", incense: "g" };
 const KEYS = { camp: "c", bag: "b", wait: "q", flare: "f" };
 
 export const keyboard = (page: Page): Hands => ({
@@ -112,9 +112,13 @@ export async function perform(page: Page, actions: Action[], { pause = 0, hands 
       case "move":
         await hands.move(action.dx, action.dy);
         break;
-      case "interact":
+      case "interact": {
         await hands.interact();
+        // 故事里没拿到主线物品就出洞，会先问一句。
+        const leave = page.getByRole("dialog", { name: "回火塘" });
+        if (await leave.count()) await press(leave.getByRole("button", { name: "回火塘" }));
         break;
+      }
       case "use":
         await hands.use(action.item);
         break;

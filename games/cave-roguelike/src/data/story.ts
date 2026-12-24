@@ -401,7 +401,7 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
     aim: "到第 3 层找到困住的鲁大，带他回来",
     advice: "越往下越冷，斗篷先拼好。口粮要带足，背得沉就绕开薄冰。",
     attrTip: "冰窟冷，食物和力量掉得快，体质有用；胆识照样让你走得更久。",
-    steps: 400,
+    steps: 420,
     layers: [
       ice(-2, {
         spots: [
@@ -454,7 +454,7 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
     aim: "到第 3 层找老岑的第二处营地",
     advice: "热得厉害，水掉得飞快。多带水袋，披上隔热披风。",
     attrTip: "沸泉热，水掉得飞快，体质最管用；背的水多，脚力也用得上。",
-    steps: 400,
+    steps: 420,
     layers: [
       hot(36, {
         spots: [

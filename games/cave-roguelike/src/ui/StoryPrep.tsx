@@ -22,7 +22,7 @@ export function StoryPrep() {
   const change = (item: ItemId, delta: number) => setPack(withItem(pack, item, delta));
   const temps = [...new Set([Math.min(...layers.map((l) => l.temp)), Math.max(...layers.map((l) => l.temp))])].join(" 到 ");
   return (
-    <main className="screen prep">
+    <main className="screen prep story-prep">
       <section className="panel col-cave">
         <h2>去哪一章</h2>
         {CHAPTER_IDS.map((id) => {

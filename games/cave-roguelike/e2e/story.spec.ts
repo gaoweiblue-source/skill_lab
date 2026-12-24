@@ -1,10 +1,11 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { allot, NEW_STORY, reportOf, settleTrip, trimPack, type Story } from "../src/core/journey";
-import { ALL_ITEM_IDS, ITEMS, STANDARD_PACK, type Bag } from "../src/data/items";
+import { allot, combineAtHub, hear, NEW_STORY, nextScene, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
+import { ALL_ITEM_IDS, ITEMS, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { PACKS } from "../tools/packs";
-import { playStory, type StoryPlay } from "../tools/story-bot";
+import { playStory, type StoryBotOptions, type StoryPlay } from "../tools/story-bot";
+import { HOT_PACK, ICE_PACK } from "../tools/story-packs";
 import { enter, keyboard, perform, touch, type Hands } from "./driver";
 
 const LUCK = 7;
@@ -30,7 +31,7 @@ async function sample(page: Page, name: string): Promise<void> {
   if (!process.env.SAVE_SAMPLES) return;
   const data = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /\/story(-run)?$/.test(k))));
   mkdirSync("tests/fixtures/saves", { recursive: true });
-  writeFileSync(`tests/fixtures/saves/story-v1-${name}.json`, JSON.stringify(data));
+  writeFileSync(`tests/fixtures/saves/story-v2-${name}.json`, JSON.stringify(data));
 }
 
 async function packFor(page: Page, hands: Hands, bag: Bag): Promise<void> {
@@ -53,9 +54,21 @@ function winning(story: Story, chapter: ChapterId, bag: Bag): StoryPlay {
   return play;
 }
 
-const skipTalk = async (page: Page, hands: Hands) => {
-  while (await page.getByRole("dialog", { name: "对话" }).count()) await click(page, hands, "跳过");
-};
+/** 跳过所有对话；遇到要选的，跳过会停在选择上，按 pick 选。 */
+async function skipTalk(page: Page, hands: Hands, pick?: string): Promise<void> {
+  const talk = page.getByRole("dialog", { name: "对话" });
+  while (await talk.count()) {
+    await click(page, hands, "跳过");
+    if (pick && (await talk.getByRole("button", { name: pick }).count())) await click(page, hands, pick);
+  }
+}
+
+/** 核心代码这边也把该放的对话听完。 */
+function hearAll(story: Story, picks: Partial<Record<string, string>> = {}): Story {
+  let s = story;
+  for (let id = nextScene(s); id; id = nextScene(s)) s = hear(s, id, picks[id]);
+  return s;
+}
 
 /** 从标题页开始，走完序章和第一章，中途各刷新一次。 */
 async function playThrough(page: Page, hands: Hands, samples = false): Promise<void> {
@@ -87,7 +100,7 @@ async function playThrough(page: Page, hands: Hands, samples = false): Promise<v
   await click(page, hands, "加一点胆识");
   await expect(page.getByText("点数都分完了")).toBeVisible();
   await click(page, hands, /关闭/);
-  story = allot(story, "nerve", 1);
+  story = allot(hearAll(story), "nerve", 1);
   expect(await saved(page)).toMatchObject({ points: 1, attrs: story.attrs, cleared: ["prologue"], stash: story.stash, done: story.done });
 
   const bag = trimPack(story, NIGHT);
@@ -107,6 +120,8 @@ async function playThrough(page: Page, hands: Hands, samples = false): Promise<v
   await click(page, hands, "回火塘");
   await expect(talk).toContainText("一次比一次短");
   await skipTalk(page, hands);
+  story = hearAll(story);
+  expect(story.stash.hide).toBeGreaterThanOrEqual(2);
   expect(await saved(page)).toMatchObject({ points: 2, cleared: ["prologue", "echo"], stash: story.stash, done: story.done, lost: null, trips: 2, falls: 0 });
   if (samples) await sample(page, "echo-done");
   await page.reload();
@@ -119,13 +134,151 @@ test("键盘：从标题页走完序章和第一章，中途刷新接着走", as
   await playThrough(page, keyboard(page), true);
 });
 
-for (const [name, viewport] of Object.entries({ "竖屏 390×760": { width: 390, height: 760 }, "横屏 740×340": { width: 740, height: 340 } })) {
+const PHONES = { "竖屏 390×760": { width: 390, height: 760 }, "横屏 740×340": { width: 740, height: 340 } };
+
+for (const [name, viewport] of Object.entries(PHONES)) {
   test(`手机${name}：只用手指走完序章和第一章`, async ({ browser }) => {
     test.setTimeout(360_000);
     const context = await browser.newContext({ ...devices["Pixel 7"], defaultBrowserType: undefined, viewport, screen: viewport, deviceScaleFactor: 3, baseURL: "http://localhost:5199" } as object);
     const page = await context.newPage();
     watch(page);
     await playThrough(page, touch(page));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await context.close();
+  });
+}
+
+/** 找一份运气：机器人能活着带回主线物品和要的支线。 */
+function lucky(story: Story, chapter: ChapterId, bag: Bag, wanted: ItemId[], opts?: StoryBotOptions): StoryPlay & { luck: number } {
+  for (let luck = 1; luck < 200; luck++) {
+    const play = playStory(story, chapter, bag, luck, opts);
+    if (play.state.status === "escaped" && wanted.every((id) => play.state.bag[id] > 0)) return { ...play, luck };
+  }
+  throw new Error(`${chapter} 没找到合适的运气`);
+}
+
+const setLuck = (page: Page, luck: number) =>
+  page.evaluate((value) => {
+    crypto.getRandomValues = ((array: Uint32Array) => array.fill(value)) as typeof crypto.getRandomValues;
+  }, luck);
+
+async function addPoint(page: Page, hands: Hands, name: string): Promise<void> {
+  await click(page, hands, /^属性/);
+  await click(page, hands, `加一点${name}`);
+  await click(page, hands, /关闭/);
+}
+
+async function putTogether(page: Page, hands: Hands, story: Story, a: ItemId, b: ItemId): Promise<Story> {
+  const made = combineAtHub(story, a, b);
+  if (typeof made === "string") throw new Error(made);
+  await click(page, hands, "拼合台");
+  const table = page.getByRole("dialog", { name: "拼合台" });
+  await hands.press(table.getByRole("button", { name: `放上${ITEMS[a].name}` }));
+  await hands.press(table.getByRole("button", { name: `放上${ITEMS[b].name}` }));
+  await hands.press(table.getByRole("button", { name: /^(拼合|试着拼)$/ }));
+  await expect(table).toContainText(ITEMS[made.item].name);
+  await hands.press(table.getByRole("button", { name: "关闭" }));
+  return made.story;
+}
+
+/** 接着第一版停在第一章结束的存档：走完第二章，重返第一章的侧室，请鲁大拆装备，再走完第三章。 */
+async function playOn(page: Page, hands: Hands, samples = false): Promise<void> {
+  const old = JSON.parse(readFileSync("tests/fixtures/saves/story-v1-echo-done.json", "utf8")) as Record<string, string>;
+  await page.addInitScript((data) => {
+    if (!localStorage.getItem("cave-roguelike/story")) for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
+  }, old);
+  await page.goto("/");
+  await click(page, hands, "故事模式（回到火塘）");
+  const talk = page.getByRole("dialog", { name: "对话" });
+  const ending = page.getByRole("dialog", { name: "结算" });
+  await expect(talk).toBeVisible();
+  await skipTalk(page, hands);
+  let story = await saved(page);
+  expect(story).toMatchObject({ cleared: ["prologue", "echo"], points: 2, choices: {} });
+  expect(story.recipes).toContain("cloak");
+  await expect(page.getByRole("button", { name: "鲁大", exact: true })).toHaveCount(0);
+
+  const trip = async (chapter: ChapterId, bag: Bag, wanted: ItemId[], opts?: StoryBotOptions, name?: string) => {
+    const pack = trimPack(story, bag);
+    expect(pack).toEqual(bag);
+    const play = lucky(story, chapter, pack, wanted, opts);
+    await setLuck(page, play.luck);
+    await click(page, hands, "备包进洞");
+    await hands.press(page.getByRole("button", { name: `${CHAPTERS[chapter].name}「` }));
+    await click(page, hands, "清空");
+    for (const id of ALL_ITEM_IDS) for (let n = 0; n < pack[id]; n++) await click(page, hands, `多带${ITEMS[id].name}`);
+    await enter(page, hands);
+    const half = play.actions.length >> 1;
+    await perform(page, play.actions.slice(0, half), { hands });
+    if (samples && name) await sample(page, `mid-${name}`);
+    await page.reload();
+    await click(page, hands, new RegExp(`继续故事（${CHAPTERS[chapter].name} 第 \\d 层`));
+    await perform(page, play.actions.slice(half), { hands });
+    await expectTrip(page, play);
+    story = settleTrip(story, play.state);
+  };
+
+  await addPoint(page, hands, "体质");
+  story = allot(story, "body", 1);
+  story = await putTogether(page, hands, story, "hide", "hide");
+  await trip("ice", ICE_PACK, ["luda", "toolbox"], { sides: true }, "ice");
+  await expect(ending).toContainText("得到 2 点属性");
+  await click(page, hands, "回火塘");
+  await skipTalk(page, hands);
+  story = hearAll(story);
+  expect(await saved(page)).toMatchObject({ points: 4, cleared: story.cleared, stash: story.stash, done: story.done, recipes: story.recipes });
+  if (samples) await sample(page, "ice-done");
+
+  if (!story.stash.pick) throw new Error("骨镐应该带回来了");
+  await trip("echo", { ...STANDARD_PACK, wood: 3, oil: 3, ration: 2, water: 2, pick: 1 }, ["pageOne"], { sides: true });
+  await expect(ending).toContainText("得到 1 点属性");
+  await click(page, hands, "回火塘");
+  await skipTalk(page, hands);
+  story = hearAll(story);
+  expect(await saved(page)).toMatchObject({ points: 5, stash: story.stash, done: story.done });
+
+  story = await putTogether(page, hands, story, "cloak", "fossil");
+  await click(page, hands, "鲁大");
+  const shop = page.getByRole("dialog", { name: "鲁大的手艺" });
+  await hands.press(shop.getByRole("button", { name: "拆开隔热披风" }));
+  await expect(shop).toContainText("隔热披风拆成了斗篷和化石");
+  await hands.press(shop.getByRole("button", { name: "关闭" }));
+  expect((await saved(page)).stash).toEqual(splitStash(story, "mantle"));
+  story = { ...story, stash: splitStash(story, "mantle") };
+  story = await putTogether(page, hands, story, "cloak", "fossil");
+
+  for (const [id, name] of [["body", "体质"], ["leg", "脚力"], ["leg", "脚力"]] as const) {
+    await addPoint(page, hands, name);
+    story = allot(story, id, 1);
+  }
+  await trip("hot", { ...HOT_PACK, water: HOT_PACK.water - 1, pick: 1 }, [CHAPTERS.hot.item, "pageTwo"], { sides: true }, "hot");
+  await click(page, hands, "回火塘");
+  await skipTalk(page, hands, "先把灯收起来");
+  await expect(page.locator("blockquote")).toBeVisible();
+  const end = await saved(page);
+  expect(Object.keys(end.choices)).toEqual(["hot-done"]);
+  story = hearAll(story, end.choices);
+  expect(end).toMatchObject({ points: 7, cleared: ["prologue", "echo", "ice", "hot"], stash: story.stash, done: story.done, choices: story.choices, lost: null });
+  if (samples) await sample(page, "hot-done");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "故事模式（回到火塘）" })).toBeVisible();
+}
+
+const splitStash = (story: Story, item: ItemId) => (splitAtHub(story, item) as Story).stash;
+
+test("键盘：拿第一版的存档接着走完第二、三章，重返第一章侧室，拆装备，中途刷新", async ({ page }) => {
+  test.setTimeout(400_000);
+  watch(page);
+  await playOn(page, keyboard(page), true);
+});
+
+for (const [name, viewport] of Object.entries(PHONES)) {
+  test(`手机${name}：只用手指走完第二、三章`, async ({ browser }) => {
+    test.setTimeout(700_000);
+    const context = await browser.newContext({ ...devices["Pixel 7"], defaultBrowserType: undefined, viewport, screen: viewport, deviceScaleFactor: 3, baseURL: "http://localhost:5199" } as object);
+    const page = await context.newPage();
+    watch(page);
+    await playOn(page, touch(page));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await context.close();
   });
@@ -183,7 +336,7 @@ test("拼合台：看线索，试错不丢东西，拼成就记住；手记和�
   const table = page.getByRole("dialog", { name: "拼合台" });
   const put = (name: string) => table.getByRole("button", { name: `放上${name}` }).click();
   await put("麻绳");
-  await expect(table).toContainText("还有 2 种拼法没找到：还差一样又硬又利的东西；还差一样又软又韧的东西");
+  await expect(table).toContainText("还有 3 种拼法没找到");
   await put("柴捆");
   await table.getByRole("button", { name: "试着拼" }).click();
   await expect(table).toContainText("拼不到一块儿");
@@ -192,7 +345,7 @@ test("拼合台：看线索，试错不丢东西，拼成就记住；手记和�
   await put("铁片");
   await table.getByRole("button", { name: "试着拼" }).click();
   await expect(table).toContainText("拼出了新东西：钩绳");
-  await expect(table).toContainText("会拼的 1/12");
+  await expect(table).toContainText("会拼的 1/23");
   await table.getByRole("button", { name: "拼一个钩绳" }).click();
   await expect(table).toContainText("拼成了钩绳");
   expect((await saved(page)).stash).toEqual({ hide: 1, grapple: 2 });
