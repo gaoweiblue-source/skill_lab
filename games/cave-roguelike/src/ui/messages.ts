@@ -176,7 +176,7 @@ export function describe(event: GameEvent): Message | null {
     case "hushed":
       return say("香气漫开，这一层静了下来。野兽都睡着了，你走之前不会醒。", "good");
     case "equipped":
-      if (event.item) return say(`${HANDS.includes(event.slot) ? "拿上" : "穿上"}${ITEMS[event.item].name}。`);
+      if (event.item) return say(`${event.slot === "hook" ? "挂上" : HANDS.includes(event.slot) ? "拿上" : "穿上"}${ITEMS[event.item].name}。`);
       return say(`把${ITEMS[event.old!].name}收进背包。`);
     case "moved":
     case "died":

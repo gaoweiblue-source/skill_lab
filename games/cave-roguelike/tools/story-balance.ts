@@ -2,8 +2,8 @@ import { NEW_STORY, type Story } from "../src/core/journey";
 import { STANDARD_PACK, type Bag } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { ATTR_IDS, ATTR_MAX, type Attrs } from "../src/data/story-rules";
-import { playAnywhere, playStory, type StoryPlay } from "./story-bot";
-import { ECHO_PACK, HOT_PACK, ICE_PACK, storyAt } from "./story-packs";
+import { playAnywhere, playStory, type StoryBotOptions, type StoryPlay } from "./story-bot";
+import { ECHO_PACK, gearRuns, HOT_PACK, ICE_PACK, storyAt } from "./story-packs";
 
 const games = Number(process.argv[2] ?? 1000);
 /** 固定地图上模拟人的失误：每回合有 6% 的机会走岔一步。 */
@@ -23,16 +23,26 @@ function survival(chapter: ChapterId, play: (n: number) => StoryPlay): string {
   return `生还 ${((won / games) * 100).toFixed(1)}%\t步数中位 ${steps[games >> 1]}\t死因 ${JSON.stringify(causes)}`;
 }
 
-function report(title: string, chapter: ChapterId, story: Story, bag: Bag) {
+function report(title: string, chapter: ChapterId, story: Story, bag: Bag, extra: StoryBotOptions = {}) {
   // 一半的局见到晶石都捡，另一半只捡用得上的。
-  const opts = (n: number) => ({ loot: n % 2 === 0 });
+  const opts = (n: number) => ({ loot: n % 2 === 0, ...extra });
   console.log(`  ${title}`);
   console.log(`    固定地图\t${survival(chapter, (n) => playStory(story, chapter, bag, n * 7919, opts(n), CLUMSY))}`);
   console.log(`    随机地图\t${survival(chapter, (n) => playAnywhere(story, chapter, bag, n, opts(n)))}`);
 }
 
 const only = process.argv[3]?.split(",");
-const want = (chapter: ChapterId) => !only || only.includes(chapter);
+/** 第四个参数写 gear：只试算穿新装备的几组，机器人会在洞里换装。 */
+const gearOnly = process.argv[4] === "gear";
+const want = (chapter: ChapterId) => !gearOnly && (!only || only.includes(chapter));
+
+if (gearOnly) {
+  for (const [chapter, name] of [["echo", "第一章"], ["ice", "第二章"], ["hot", "第三章"]] as const) {
+    if (only && !only.includes(chapter)) continue;
+    console.log(`${name}（每组 ${games} 局）`);
+    for (const run of gearRuns(chapter)) report(run.title, chapter, run.story, run.bag, { swap: run.swap, craft: ["waxBrick", "salve"] });
+  }
+}
 
 if (want("prologue")) {
   console.log(`序章（每组 ${games} 局）`);

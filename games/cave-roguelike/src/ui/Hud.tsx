@@ -8,7 +8,7 @@ import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { BEAST } from "../data/dangers";
-import { HANDS, LAMP_IDS } from "../data/equipment";
+import { HELD, LAMP_IDS } from "../data/equipment";
 import { ITEMS, type ItemId } from "../data/items";
 import { SITES } from "../data/sites";
 import { CHAPTERS, SPOTS } from "../data/story";
@@ -67,7 +67,7 @@ const EXTRA: typeof QUICK = [
 /** 快捷栏上画手里那盏灯。 */
 function lampOf(run: GameState): ItemId {
   const worn = run.story?.worn;
-  const held = worn && HANDS.map((hand) => worn[hand]).find((id) => id && LAMP_IDS.includes(id));
+  const held = worn && HELD.map((slot) => worn[slot]).find((id) => id && LAMP_IDS.includes(id));
   return held ?? (run.bag.everLamp ? "everLamp" : run.bag.minerLamp ? "minerLamp" : "lamp");
 }
 

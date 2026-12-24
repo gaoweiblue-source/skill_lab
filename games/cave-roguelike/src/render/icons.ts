@@ -73,6 +73,174 @@ const PAGE = art(`
 .ktttk.k....
 ..kkkk......`);
 
+const HAT = art(`
+............
+............
+....kkkk....
+..kk4444kk..
+.k44ttt433k.
+.k4tt444333k
+k4444443333k
+kkkkkkkkkkkk
+kttttttttttk
+.kk3kkkk3kk.
+..kk....kk..
+............`);
+
+const LAMP_HELM = art(`
+....kkkk....
+...kyYYyk...
+...kyYwok...
+..kkkkkkkk..
+.kk4WggG4kk.
+.k4tkGGk33k.
+k44ttkk4333k
+kkkkkkkkkkkk
+kGgggggggGGk
+.kk3kkkk3kk.
+..kk....kk..
+............`);
+
+const LINEN = art(`
+............
+..kkk..kkk..
+.ktwwkkwwtk.
+ktwwwkkwwwtk
+kttwwwwwwttk
+kkkkwwwwkkkk
+...kwttwk...
+...kwwwwk...
+...kwwwwk...
+...ktwwtk...
+...kkkkkk...
+............`);
+
+const FUR = art(`
+............
+..kkkkkkkk..
+.ktwtkktwtk.
+k4ttwttwtt4k
+k444ktwk4443
+k43k4tw4k34k
+kkkk4tw4kkkk
+...k4tw4k...
+...k3tw3k...
+..kwtttttk..
+..kkkkkkkk..
+............`);
+
+const WRAPS = art(`
+............
+.kkkk..kkkk.
+.ktwtk.ktwtk
+.kWttk.kWttk
+.ktwtk.ktwtk
+.kttWk.kttWk
+.kwttk.kwttk
+.ktwtk.ktwtk
+.kWttk.kWttk
+.k4ttk.k4ttk
+.kkkkk.kkkkk
+............`);
+
+const GREAVES = art(`
+............
+.kkkk..kkkk.
+.k44k..k44k.
+kgWggkkgWggk
+k4tt3kk4tt3k
+k4t43kk4t43k
+kgGGGkkgGGGk
+k4t43kk4t43k
+k4433kk4433k
+kgGGGkkgGGGk
+.kkkk..kkkk.
+............`);
+
+const STAFF = art(`
+.........kk.
+........kwtk
+.......ktttk
+.......k4tk.
+......k4tk..
+.....k43k...
+....kk3kk...
+...k4tk.....
+...k3k......
+..k43k......
+.k3k........
+.kk.........`);
+
+const IRON_STAFF = art(`
+........kkk.
+.......kWwgk
+.......kgWGk
+.......kgGk.
+......k4tk..
+.....k43k...
+....kk3kk...
+...k4tk.....
+...k3k......
+..kgGk......
+.kWgk.......
+.kkk........`);
+
+const WARMER = art(`
+............
+....kkkk....
+...k4..4k...
+...k....k...
+..kkkkkkkk..
+.kgWWwWggGk.
+kgWoykkyogGk
+kWgkkggkkGGk
+kgGoyggyoGKk
+.kgGGGGGGKk.
+..kkkkkkkk..
+............`);
+
+const BOOTS = art(`
+............
+.kkkk.kkkk..
+.kt4k.kt4k..
+.k44k.k44k..
+.k43k.k43k..
+.k43k.k43k..
+.k43kkk43kk.
+.k4433k4433k
+.k3333k3333k
+.kGGGGkGGGGk
+.kkkkkkkkkkk
+............`);
+
+const CRAMPONS = art(`
+............
+.kkkk.kkkk..
+.kt4k.kt4k..
+.k44k.k44k..
+.kggk.kggk..
+.k43k.k43k..
+.k43kkk43kk.
+.k4433k4433k
+.kWggWkWggWk
+.kwkwkkwkwkk
+.k.k.k.k.k..
+............`);
+
+const FRAME = art(`
+..k......k..
+.ktk....ktk.
+.k4kkkkkk4k.
+.k4t4444t4k.
+.k4kk33kk4k.
+.k4k3tt3k4k.
+.k4kk33kk4k.
+.k4t4444t4k.
+.k4kggggk4k.
+.k4kkkkkk4k.
+.k3k....k3k.
+..k......k..`);
+
 /** 12 × 12 物品图标，光从左上来。 */
 export const ITEM_ART: Record<ItemId, Art> = {
   tent: TENT,
@@ -646,6 +814,20 @@ kkkkkkkkkkkk`),
   clearTea: recolor(TEA, { 4: "c", 3: "b", 2: "B", t: "C" }),
   pageOne: PAGE,
   pageTwo: recolor(PAGE, { r: "B", o: "c", y: "C" }),
+  hat: HAT,
+  lampHelm: LAMP_HELM,
+  linen: LINEN,
+  iceShirt: recolor(LINEN, { w: "C", t: "c" }),
+  furCoat: FUR,
+  jadeCoat: recolor(FUR, { "4": "9", "3": "R", t: "y", w: "Y" }),
+  wraps: WRAPS,
+  greaves: GREAVES,
+  staff: STAFF,
+  ironStaff: IRON_STAFF,
+  warmer: WARMER,
+  boots: BOOTS,
+  cramponBoots: CRAMPONS,
+  frame: FRAME,
 };
 
 const SPEAKER = art(`

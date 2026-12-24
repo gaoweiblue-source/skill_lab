@@ -1,7 +1,7 @@
 import type { ItemId } from "./items";
 
 /** 名字会写进存档，发布后不能改。 */
-export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp", "cloak", "pick", "warmTent", "charm", "offering", "smoke", "coldWater", "mantle", "blast", "incense", "clearTea"] as const;
+export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp", "cloak", "pick", "warmTent", "charm", "offering", "smoke", "coldWater", "mantle", "blast", "incense", "clearTea", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame"] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
 export interface Recipe {
@@ -40,6 +40,20 @@ export const RECIPES: readonly Recipe[] = [
   { id: "blast", a: "smoke", b: "iron" },
   { id: "incense", a: "smoke", b: "offering" },
   { id: "clearTea", a: "tea", b: "pearl" },
+  { id: "hat", a: "hide", b: "wax" },
+  { id: "lampHelm", a: "hat", b: "iron" },
+  { id: "linen", a: "rope", b: "rope" },
+  { id: "iceShirt", a: "linen", b: "pearl" },
+  { id: "furCoat", a: "hide", b: "moss" },
+  { id: "jadeCoat", a: "furCoat", b: "opal" },
+  { id: "wraps", a: "rope", b: "moss" },
+  { id: "greaves", a: "wraps", b: "hide" },
+  { id: "staff", a: "fossil", b: "rope" },
+  { id: "ironStaff", a: "staff", b: "iron" },
+  { id: "warmer", a: "iron", b: "wax" },
+  { id: "boots", a: "hide", b: "iron" },
+  { id: "cramponBoots", a: "boots", b: "iron" },
+  { id: "frame", a: "strap", b: "iron" },
 ];
 
 /** 线索里怎么形容另一半原料，不直接说名字。 */
@@ -65,12 +79,19 @@ export const TRAITS: Partial<Record<ItemId, string>> = {
   coin: "前人留下来",
   sulfur: "呛鼻子",
   pearl: "凉得扎手",
+  opal: "握着发烫",
   tent: "能遮风",
   water: "能解渴",
   cloak: "能披在身上",
   smoke: "一点就冒烟",
   offering: "能告慰亡者",
   tea: "又苦又提神",
+  hat: "戴在头上",
+  linen: "轻薄的衣裳",
+  furCoat: "厚实的衣裳",
+  wraps: "缠在腿上",
+  staff: "能拄着走",
+  boots: "穿在脚上",
 };
 
 /** 故事里各样东西的归类，决定失败时丢什么。 */
@@ -83,7 +104,7 @@ export const SUPPLY_IDS = ["tent", "lamp", "oil", "tinder", "wood", "ration", "w
 const KINDS: Partial<Record<ItemId, Kind>> = {
   ...Object.fromEntries([...SUPPLY_IDS, "emptyBag"].map((id) => [id, "supply"])),
   ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew", "smoke", "blast", "incense", "coldWater", "clearTea"].map((id) => [id, "made"])),
-  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering"].map((id) => [id, "gear"])),
+  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame"].map((id) => [id, "gear"])),
   ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp"].map((id) => [id, "key"])),
   luda: "friend",
 };

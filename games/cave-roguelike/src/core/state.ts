@@ -58,7 +58,8 @@ export const contextOf = (s: GameState): StepContext => ({
 export function visibleCells(s: GameState): number[] {
   const { tiles } = floorOf(s);
   const rules = rulesOf(s);
-  const range = isLit(s) ? rules.sightLit : rules.sightDark;
+  // 挂在灯盔上的灯照得近，但篝火旁不受影响。
+  const range = !isLit(s) ? rules.sightDark : nearFire(floorOf(s), s.pos) ? Math.max(rules.sightLit, B.sightLit) : rules.sightLit;
   const cells: number[] = [];
   for (let dy = -range; dy <= range; dy++) {
     for (let dx = -range; dx <= range; dx++) {

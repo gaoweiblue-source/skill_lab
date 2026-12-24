@@ -3,7 +3,7 @@ import { depart, type Story } from "../src/core/journey";
 import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag } from "../src/data/items";
 import { isPlot, RECIPE_IDS, SUPPLY_IDS } from "../src/data/recipes";
 import { SCENE_IDS } from "../src/data/scenes";
-import { GEAR_SLOTS, SLOT_NAMES, SLOTS, type Slot } from "../src/data/equipment";
+import { DOLL, GEAR_SLOTS, SLOT_NAMES, type Slot } from "../src/data/equipment";
 import { STORY_VERSION } from "../src/save/story";
 import { storyAt } from "../tools/story-packs";
 import { keyboard, touch, unlockAll, type Hands } from "./driver";
@@ -28,6 +28,35 @@ const FULL: Story = {
 
 /** 眼下有东西可穿戴的格子。 */
 const GEAR_IN: Partial<Record<Slot, boolean>> = Object.fromEntries(Object.values(GEAR_SLOTS).flatMap((slots) => slots.map((slot) => [slot, true])));
+
+/** 只有几样打底的装备和一点素材，每格都列得出下一档。 */
+const SPARSE: Story = { ...FULL, stash: { grapple: 1, cloak: 1, hat: 1, linen: 1, furCoat: 1, wraps: 1, staff: 1, boots: 1, strap: 1, iron: 1, hide: 1, rope: 2 }, pack: STANDARD_PACK };
+
+/** 能滚动的装备页：滚到底，最后一行完整露出来，提示也收起。 */
+async function toEnd(page: Page, phone: boolean, where: string): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: "装备" });
+  if ((await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)) <= 4) return;
+  const more = dialog.locator(".more");
+  await expect(more, `${where}提示下面还有`).toContainText("下面还有");
+  const box = (await dialog.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height * 0.8);
+  const cdp = phone ? await page.context().newCDPSession(page) : null;
+  if (!phone) await page.mouse.move(x, y);
+  await expect
+    .poll(async () => {
+      if (cdp) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let k = 1; k <= 10; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - Math.round((box.height * 0.6 * k) / 10) }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else await page.mouse.wheel(0, box.height);
+      return more.getAttribute("data-more");
+    }, { message: `${where}能滚到底` })
+    .toBe("false");
+  const last = await dialog.locator(".equip > section:last-child > :last-child").boundingBox();
+  expect(last!.y + last!.height, `${where}最后一行没被截掉`).toBeLessThanOrEqual(box.y + box.height);
+  await dialog.evaluate((el) => el.scrollTo(0, 0));
+}
 
 /** 在洞里背着每样一件，好逐个点开看说明。 */
 const HOARD = ALL_ITEM_IDS.filter((id) => id !== "relic");
@@ -140,9 +169,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     const check = async (where: string) => {
       const dialog = page.getByRole("dialog", { name: "装备" });
       const slots = await dialog.locator(".slot").evaluateAll((els) => els.map((el) => ({ ...el.getBoundingClientRect().toJSON(), cut: el.scrollWidth > el.clientWidth }) as DOMRect & { cut: boolean }));
-      expect(slots).toHaveLength(SLOTS.length);
+      expect(slots).toHaveLength(DOLL.length);
       for (const [i, box] of slots.entries()) {
-        const at = `${where}，${SLOT_NAMES[SLOTS[i]!]}格`;
+        const at = `${where}，${SLOT_NAMES[DOLL[i]!]}格`;
         expect.soft(box.width, `${at}够宽`).toBeGreaterThanOrEqual(tap);
         expect.soft(box.height, `${at}够高`).toBeGreaterThanOrEqual(tap);
         expect.soft(box.left >= 0 && box.right <= screen.width, `${at}在屏幕里`).toBe(true);
@@ -150,11 +179,12 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         for (const other of slots.slice(i + 1)) expect.soft(box.right <= other.left + 0.5 || other.right <= box.left + 0.5 || box.bottom <= other.top + 0.5 || other.bottom <= box.top + 0.5, `${at}不压住别的格`).toBe(true);
       }
       expect.soft(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), `${where}不横着滚`).toBe(true);
-      for (const slot of SLOTS) {
+      for (const slot of DOLL) {
         await hands.press(dialog.locator(`.slot[data-slot="${slot}"]`));
         const rows = await measure(page, ".gear-options li");
         if (GEAR_IN[slot]) expect(rows.length, `${where}，${SLOT_NAMES[slot]}`).toBeGreaterThan(0);
         expectTidy(`${where}，${SLOT_NAMES[slot]}`, rows, 1, tap);
+        await toEnd(page, screen.phone, `${where}，${SLOT_NAMES[slot]}`);
       }
     };
 
@@ -174,6 +204,13 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     await hands.button("bag");
     await hands.press(page.getByRole("button", { name: /换装备/ }));
     await check("洞里");
+    await page.context().close();
+
+    ({ page, hands } = await open(browser, screen, { story: SPARSE }));
+    await hands.press(page.getByRole("button", { name: /故事模式/ }));
+    await hands.press(page.getByRole("button", { name: "装备", exact: true }));
+    await check("下一档");
+    await expect(page.locator(".gear-options.next li").first()).toBeVisible();
     await page.context().close();
   });
 

@@ -59,6 +59,20 @@ export const STORY_ITEM_IDS = [
   "toolbox",
   "luda",
   "brokenLamp",
+  "hat",
+  "lampHelm",
+  "linen",
+  "iceShirt",
+  "furCoat",
+  "jadeCoat",
+  "wraps",
+  "greaves",
+  "staff",
+  "ironStaff",
+  "warmer",
+  "boots",
+  "cramponBoots",
+  "frame",
 ] as const;
 
 export const ALL_ITEM_IDS = [...ITEM_IDS, ...STORY_ITEM_IDS] as const;
@@ -134,6 +148,20 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   toolbox: { name: "鲁大的工具箱", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
   luda: { name: "鲁大", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "跟在你后面。带他活着回火塘" },
   brokenLamp: { name: "摔裂的灯", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  hat: { name: "皮帽", weight: 0.6, slots: 1, stack: 1, packMax: 0, desc: "戴上后落石和蝙蝠伤害减半" },
+  lampHelm: { name: "灯盔", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "落石和蝙蝠伤害减半；灯能挂在头上，照得近 1 格" },
+  linen: { name: "麻衣", weight: 0.8, slots: 1, stack: 1, packMax: 0, desc: "热处体感 -2°C" },
+  iceShirt: { name: "冰纱衫", weight: 1, slots: 1, stack: 1, packMax: 0, desc: "热处体感 -4°C" },
+  furCoat: { name: "皮袄", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "冷处体感 +2°C" },
+  jadeCoat: { name: "暖玉袄", weight: 1.5, slots: 1, stack: 1, packMax: 0, desc: "冷处体感 +4°C" },
+  wraps: { name: "绑腿", weight: 0.5, slots: 1, stack: 1, packMax: 0, desc: "穴居兽和喷口伤害减半" },
+  greaves: { name: "护腿", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "穴居兽和喷口伤害减半；穴居兽要靠到 1 格内才惊醒" },
+  staff: { name: "手杖", weight: 0.9, slots: 1, stack: 1, packMax: 0, desc: "拿在手里，久不扎营多费的力气少三成" },
+  ironStaff: { name: "铁头杖", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "拿在手里，久不扎营多费的力气少一半" },
+  warmer: { name: "手炉", weight: 0.8, slots: 1, stack: 1, packMax: 0, desc: "拿在手里，冷处体感 +3°C" },
+  boots: { name: "皮靴", weight: 0.8, slots: 1, stack: 1, packMax: 0, desc: "穿上后，扎营后多走 40 步才开始累" },
+  cramponBoots: { name: "冰爪靴", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "扎营后多走 40 步才开始累；薄冰能承 16 kg" },
+  frame: { name: "背架", weight: 1.5, slots: 1, stack: 1, packMax: 0, desc: "背上后能带 16 格、22 kg，开始吃力的负重 +2.5 kg" },
 };
 
 /** 故事里说法不一样的：换分的战利品是素材；灯和衣物要拿在手上、穿在身上才起作用。 */
@@ -151,7 +179,7 @@ export const STORY_DESC: Partial<Record<ItemId, string>> = {
   coin: "素材。前人留下的，磨得发亮",
   fossil: "素材。很沉，比铁还硬",
   pearl: "素材。凉得扎手，化得很慢",
-  opal: "素材。握着发烫，眼下还用不上",
+  opal: "素材。握着发烫，揣在怀里很暖",
 };
 
 /** 能换分的战利品。 */

@@ -1,11 +1,11 @@
-import { fitsSlot, HANDS, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
+import { fitsSlot, HELD, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../data/items";
 import { isPlot, kindOf, RECIPES, SUPPLY_IDS, type RecipeId } from "../data/recipes";
 import { SCENE_IDS, SCENES, type SceneId } from "../data/scenes";
 import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../data/story";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS, type AttrId, type Attrs } from "../data/story-rules";
 import { fits, withItem, wornCount } from "./bag";
-import { assign, dress, settleWorn, trimWorn } from "./equip";
+import { assign, dress, settleWorn, trimWorn, unhook } from "./equip";
 import { recipeOf } from "./craft";
 import { packSeen } from "./floors";
 import { begin } from "./game";
@@ -138,7 +138,7 @@ export function wearAtHub(s: Story, slot: Slot, item: ItemId | null): Story | Re
   const worn = trimWorn(s.worn, s.pack);
   let pack = s.pack;
   if (item) {
-    const inPack = pack[item] > wornCount(worn, item) || (HANDS.includes(slot) && HANDS.some((hand) => hand !== slot && worn[hand] === item));
+    const inPack = pack[item] > wornCount(worn, item) || (HELD.includes(slot) && HELD.some((other) => other !== slot && worn[other] === item));
     if (!inPack) {
       if (pack[item] >= supplyOf(s, item)) return "noItem";
       pack = withItem(pack, item, 1);
@@ -177,6 +177,7 @@ function refit(s: Story, stash: Partial<Bag>, used: readonly ItemId[], made: rea
     worn = loadout;
     changed = true;
   }
+  worn = unhook(worn);
   // 拼出来的东西没地方穿、但原料是身上摘下来的，补进空格。
   if (upgrade && changed) {
     for (const id of made) {
@@ -298,7 +299,7 @@ function rewear(s: Story, worn: Worn): Story {
     if (id && pack[id] < wornCount(worn, id) && supplyOf(s, id) > pack[id]) pack = withItem(pack, id, 1);
   }
   // 灯换成了更好的，原来那盏油灯不用再背着。
-  if (HANDS.some((h) => s.worn[h] === "lamp") && !HANDS.some((h) => worn[h] === "lamp") && HANDS.some((h) => LAMP_IDS.includes(worn[h]!)) && pack.lamp > 0) pack = withItem(pack, "lamp", -1);
+  if (HELD.some((h) => s.worn[h] === "lamp") && !HELD.some((h) => worn[h] === "lamp") && HELD.some((h) => LAMP_IDS.includes(worn[h]!)) && pack.lamp > 0) pack = withItem(pack, "lamp", -1);
   const kept = trimWorn(worn, pack);
   if (fits(pack, kept)) return { ...s, pack, worn: kept };
   const before = trimPack(s, s.pack);

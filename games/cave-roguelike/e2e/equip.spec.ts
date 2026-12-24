@@ -1,12 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import type { Story } from "../src/core/journey";
+import { depart, type Story } from "../src/core/journey";
 import type { GameState } from "../src/core/types";
+import { makeBag, STANDARD_PACK } from "../src/data/items";
+import { STORY_VERSION } from "../src/save/story";
+import { storyAt } from "../tools/story-packs";
 import { keyboard, touch, type Hands } from "./driver";
 
 const DIR = "tests/fixtures/saves";
-/** 装备版之前两版游戏在浏览器里留下的存档。 */
-const OLD = readdirSync(DIR).filter((n) => /^story-v[12]-/.test(n));
+/** 之前几版游戏在浏览器里留下的存档。 */
+const OLD = readdirSync(DIR).filter((n) => /^story-v[123]-/.test(n));
 const fixture = (name: string) => JSON.parse(readFileSync(`${DIR}/${name}`, "utf8")) as Record<string, string>;
 
 const SCREENS = [
@@ -50,7 +53,50 @@ async function skipTalk(page: Page, hands: Hands): Promise<void> {
   }
 }
 
+const seed = (saves: Record<string, unknown>) => Object.fromEntries(Object.entries(saves).map(([key, value]) => [`cave-roguelike/${key}`, JSON.stringify({ version: STORY_VERSION, value })]));
+
 for (const screen of SCREENS) {
+  test(`${screen.name}：装备页里直接拼下一档，火塘和洞里拼好就穿上`, async ({ browser }) => {
+    const hub: Story = { ...storyAt("hot"), stash: { boots: 1, iron: 1 } };
+    let { page, hands } = await open(browser, screen, seed({ story: hub }));
+    const dialog = () => page.getByRole("dialog", { name: "装备" });
+    await hands.press(page.getByRole("button", { name: /故事模式/ }));
+    await skipTalk(page, hands);
+    await hands.press(page.getByRole("button", { name: "装备", exact: true }));
+    await hands.press(dialog().getByRole("button", { name: "鞋：空" }));
+    await hit(page, hands, screen.phone, dialog().getByRole("button", { name: "拼冰爪靴" }));
+    await expect(dialog().getByText("拼成了冰爪靴。")).toBeVisible();
+    await expect(dialog().getByRole("button", { name: "鞋：冰爪靴" })).toBeVisible();
+    const after = await read<Story>(page, "story");
+    expect([after.worn.shoes, after.stash.boots ?? 0, after.stash.iron ?? 0]).toEqual(["cramponBoots", 0, 0]);
+    await page.context().close();
+
+    const pack = makeBag({ ...STANDARD_PACK, hide: 1, iron: 1 });
+    const trip = depart({ ...storyAt("hot"), stash: { lamp: 1, hide: 1, iron: 1 } }, "hot", pack, "next-tier", 1);
+    ({ page, hands } = await open(browser, screen, seed({ story: hub, "story-run": trip })));
+    await hands.press(page.getByRole("button", { name: /继续故事/ }));
+    await expect(page.locator(".stats")).toBeVisible();
+    if (screen.phone) {
+      await hands.button("bag");
+      await hands.press(page.getByRole("button", { name: /换装备/ }));
+    } else await page.keyboard.press("v");
+    // 进洞时站在洞口上，换装要先挪开一步。
+    if (await dialog().getByText("这里腾不开手").count()) {
+      await hands.press(dialog().getByRole("button", { name: "关闭" }));
+      await hands.move(1, 0);
+      if (screen.phone) {
+        await hands.button("bag");
+        await hands.press(page.getByRole("button", { name: /换装备/ }));
+      } else await page.keyboard.press("v");
+    }
+    await hands.press(dialog().getByRole("button", { name: "鞋：空" }));
+    await hit(page, hands, screen.phone, dialog().getByRole("button", { name: "拼皮靴" }));
+    await expect(dialog().getByRole("button", { name: "鞋：皮靴" })).toBeVisible();
+    const run = await read<GameState>(page, "story-run");
+    expect([run.story!.worn.shoes, run.bag.boots, run.bag.hide, run.bag.iron]).toEqual(["boots", 1, 0, 0]);
+    await page.context().close();
+  });
+
   test(`${screen.name}：走到一半的旧存档自动穿戴好，在洞里换下再拿起各花 1 回合`, async ({ browser }) => {
     for (const name of OLD.filter((n) => fixture(n)["cave-roguelike/story-run"])) {
       const { page, hands } = await open(browser, screen, fixture(name));
@@ -92,7 +138,8 @@ for (const screen of SCREENS) {
   });
 
   test(`${screen.name}：停在火塘的旧存档自动穿戴好，能在火塘换装再进洞`, async ({ browser }) => {
-    for (const name of OLD.filter((n) => !fixture(n)["cave-roguelike/story-run"])) {
+    // 第 3 版起火塘存档里已经带着穿戴，升级时原样保留，不在这里重新穿。
+    for (const name of OLD.filter((n) => /-v[12]-/.test(n) && !fixture(n)["cave-roguelike/story-run"])) {
       const { page, hands } = await open(browser, screen, fixture(name));
       await hands.press(page.getByRole("button", { name: /故事模式/ }));
       await skipTalk(page, hands);

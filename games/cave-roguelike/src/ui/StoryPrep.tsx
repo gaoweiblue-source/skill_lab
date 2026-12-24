@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { bagSlots, bagWeight, carried, withItem, wornCount } from "../core/bag";
+import { bagSlots, bagWeight, capacity, carried, withItem, wornCount } from "../core/bag";
 import { trimWorn } from "../core/equip";
 import { estimateFor } from "../core/estimate";
 import { isOpen, repack, supplyOf, trimPack } from "../core/journey";
 import { HANDS } from "../data/equipment";
 import { rulesFor } from "../core/rules";
 import { STATS } from "../core/types";
-import { BALANCE } from "../data/balance";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, STANDARD_PACK, type ItemId } from "../data/items";
 import { kindOf, type Kind } from "../data/recipes";
 import { CHAPTER_IDS, CHAPTERS } from "../data/story";
@@ -81,7 +80,7 @@ export function StoryPrep() {
                 <b>
                   {ITEMS[id].name} <em>{ITEMS[id].weight}kg</em>
                   {story.stash[id] ? <em>有 {story.stash[id]} 件</em> : null}
-                  {wornCount(worn, id) > 0 && <em className="good">{HANDS.some((hand) => worn[hand] === id) ? "拿着" : "穿着"}</em>}
+                  {wornCount(worn, id) > 0 && <em className="good">{worn.hook === id ? "挂着" : HANDS.some((hand) => worn[hand] === id) ? "拿着" : "穿着"}</em>}
                 </b>
                 <small>{describeItem(id, true)}</small>
               </div>
@@ -100,9 +99,9 @@ export function StoryPrep() {
       <section className="panel col-bag">
         <h2>背包</h2>
         <Wearing worn={worn} onOpen={() => setGear(true)} />
-        <BagGrid story bag={carried(pack, worn)} onSelect={(id) => change(id, -1)} />
-        <Meter label="负重" value={bagWeight(pack, worn)} max={BALANCE.maxWeight} unit="kg" />
-        <Meter label="格子" value={bagSlots(pack, worn)} max={BALANCE.maxSlots} unit="格" />
+        <BagGrid story bag={carried(pack, worn)} max={capacity(worn).slots} onSelect={(id) => change(id, -1)} />
+        <Meter label="负重" value={bagWeight(pack, worn)} max={capacity(worn).weight} unit="kg" />
+        <Meter label="格子" value={bagSlots(pack, worn)} max={capacity(worn).slots} unit="格" />
         <p className="dim">点格子可放回。留一两格，路上捡的东西能拼成新的。</p>
         <div className="row">
           <button disabled={!takes(standard)} onClick={() => setPack(standard)}>
