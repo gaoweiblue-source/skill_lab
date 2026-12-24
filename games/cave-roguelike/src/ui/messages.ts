@@ -2,8 +2,11 @@ import { STATS, type GameEvent, type Reject, type Stat, type Stats } from "../co
 import { HAZARDS, type BeastKind, type HazardKind } from "../data/dangers";
 import { USE } from "../core/use";
 import { press } from "./layout";
-import { ITEMS, type ItemId } from "../data/items";
+import { ALL_ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
+import { RECIPES } from "../data/recipes";
 import { SITES, type SiteKind, type SiteOptionId } from "../data/sites";
+import { SPOTS } from "../data/story";
+import { recipeText } from "../core/craft";
 
 export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", strength: "力量", spirit: "精神" };
 
@@ -12,6 +15,14 @@ export const CAUSE_TEXT: Record<Stat, string> = {
   water: "水喝光了，渴死在洞里。",
   strength: "力量耗尽，再也迈不动一步。",
   spirit: "精神崩溃，迷失在黑暗里。",
+};
+
+/** 故事里倒下了会有人来救，不写死。 */
+export const FALL_TEXT: Record<Stat, string> = {
+  food: "饿得没了力气，你倒在洞里。",
+  water: "渴得眼前发黑，你倒在洞里。",
+  strength: "腿一软，再也没能站起来。",
+  spirit: "黑暗压过来，你缩在石头边上，动不了了。",
 };
 
 const LOW_TEXT: Record<Stat, string> = {
@@ -36,6 +47,9 @@ const REJECT_TEXT: Partial<Record<Reject, string | (() => string)>> = {
   noBeast: "附近没有要赶走的野兽。",
   beastNear: "野兽正在追你，没法休息。",
   tooWeak: "你现在撑不住。",
+  noBlend: "这两样拼不到一块儿。",
+  needFire: "要在篝火旁边才能做。",
+  needTool: "现在过不去，得有合适的工具。",
 };
 
 export type Tone = "plain" | "good" | "bad";
@@ -44,7 +58,7 @@ export interface Message {
   tone: Tone;
 }
 
-const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药" };
+const USED_TEXT: Partial<Record<ItemId, string>> = { ration: "吃掉一份口粮", jerky: "嚼完一份肉干，嘴里发咸", tea: "喝下一壶苦茶", water: "喝掉一袋水", herb: "嚼了一株草药", salve: "抹上药膏，身上松快多了", soup: "喝下一碗热菌汤", stew: "吃完一锅矿工炖锅" };
 
 const HURT_TEXT: Record<HazardKind | BeastKind, string> = {
   rockfall: "头顶的石头砸了下来！",
@@ -68,6 +82,12 @@ export const effectText = (effect: Partial<Stats>): string =>
     .map((k) => `${STAT_NAMES[k]} ${effect[k]! > 0 ? "+" : ""}${effect[k]}`)
     .join("　");
 
+/** 例如"麻绳 ×2、铁片 ×1"。 */
+export const listItems = (items: Partial<Bag>): string =>
+  ALL_ITEM_IDS.filter((id) => items[id])
+    .map((id) => `${ITEMS[id].name} ×${items[id]}`)
+    .join("、");
+
 const isSite = (what: string): what is SiteKind => Object.hasOwn(SITES, what);
 
 const say = (text: string, tone: Tone = "plain"): Message => ({ text, tone });
@@ -87,7 +107,8 @@ export function describe(event: GameEvent): Message | null {
       return say(event.item === "relic" ? "拿到遗物了！现在活着走回洞口。" : `捡起${ITEMS[event.item].name} ×${event.count}。`, "good");
     case "used": {
       const costs = STATS.filter((k) => (USE[event.item]?.[k] ?? 0) < 0).map((k) => `，${STAT_NAMES[k]} ${USE[event.item]![k]}`);
-      return say(`${USED_TEXT[event.item] ?? "用掉一件东西"}，${STAT_NAMES[event.stat]} +${event.gain}${costs.join("")}。`);
+      const more = STATS.filter((k) => k !== event.stat && (USE[event.item]?.[k] ?? 0) > 0).map((k) => `，${STAT_NAMES[k]} +${USE[event.item]![k]}`);
+      return say(`${USED_TEXT[event.item] ?? "用掉一件东西"}，${STAT_NAMES[event.stat]} +${event.gain}${more.join("")}${costs.join("")}。`);
     }
     case "dropped":
       return say(`丢下一件${ITEMS[event.item].name}。`);
@@ -135,6 +156,18 @@ export function describe(event: GameEvent): Message | null {
       return say(event.kind === "steps" ? "身后好像有脚步声，回头什么也没有。" : "那边有什么在闪光？", "bad");
     case "phantomGone":
       return say("走近一看，什么都没有。是错觉。", "bad");
+    case "combined":
+      return say(`${event.first ? "拼出了新东西：" : "拼成了"}${ITEMS[event.item].name}。`, "good");
+    case "spotSeen":
+      return say(`看到了${SPOTS[event.id].name}。`, "good");
+    case "visited": {
+      const { gives, passed } = SPOTS[event.id];
+      if (gives) return say(`拿到${ITEMS[gives].name}了！现在活着走回洞口。`, "good");
+      if (event.learned) return say(`学会了拼${ITEMS[event.learned].name}：${recipeText(RECIPES.find((r) => r.id === event.learned)!)}。`, "good");
+      return say(passed ?? "记进了手记。", "good");
+    }
+    case "recovered":
+      return say(`捡回了掉的包：${listItems(event.items)}。`, "good");
     case "moved":
     case "died":
     case "escaped":

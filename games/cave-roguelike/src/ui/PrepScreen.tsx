@@ -3,6 +3,7 @@ import { estimateRange } from "../core/estimate";
 import { isUnlocked, lockOf } from "../core/meta";
 import { STATS } from "../core/types";
 import { BALANCE } from "../data/balance";
+import type { CodexId } from "../data/codex";
 import { CAVE_IDS, CAVES, LAYERS, layerTemp, TYPICAL_STEPS } from "../data/caves";
 import { emptyBag, ITEM_IDS, ITEMS, STANDARD_PACK, type ItemId } from "../data/items";
 import { Picture } from "./Codex";
@@ -55,7 +56,7 @@ export function PrepScreen() {
         <div className="store-head">
           <h2>仓库</h2>
           {locked.map((id) => (
-            <Picture key={id} id={id as Exclude<ItemId, "emptyBag">} known={false} />
+            <Picture key={id} id={id as CodexId} known={false} />
           ))}
           {locked.length > 0 && <EmberBar progress={progress} />}
         </div>

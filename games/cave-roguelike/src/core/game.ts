@@ -3,6 +3,7 @@ import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
 import type { SiteKind } from "../data/sites";
 import type { SpotId } from "../data/story";
+import { GEAR } from "../data/story-rules";
 import { canPack, fits, withItem } from "./bag";
 import { beastAt, beastTooClose, endTurn, flare, pushThrough, triggerHazard } from "./dangers";
 import { makeFloor } from "./floors";
@@ -37,7 +38,7 @@ export function begin({ id, seed, cave, rng, bag, story }: Pick<GameState, "id" 
     pos: floor.up,
     stats: { food: B.statMax, water: B.statMax, strength: B.statMax, spirit: B.statMax },
     bag: { ...bag },
-    tentUses: ITEMS.tent.durability!,
+    tentUses: ITEMS.tent.durability! + Math.floor((story?.attrs.craft ?? 0) / GEAR.craftPerTent),
     bedrollUses: ITEMS.bedroll.durability!,
     tinderUses: ITEMS.tinder.durability!,
     lampOn: true,

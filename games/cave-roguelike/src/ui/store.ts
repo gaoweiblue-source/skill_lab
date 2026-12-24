@@ -3,22 +3,26 @@ import { beastAt, entersHazard, walkCost } from "../core/dangers";
 import { emberGains, isUnlocked, newUnlocks, observed, type EmberGain, type Progress } from "../core/meta";
 import { parseSeed } from "../core/seed";
 import { interactionAt, newGame, step } from "../core/game";
+import { spotHere } from "../core/spots";
 import { pathTo, route, xOf, yOf } from "../core/grid";
 import type { Action, GameEvent, GameState } from "../core/types";
 import type { CaveId } from "../data/caves";
 import { HAZARDS } from "../data/dangers";
 import { ITEM_IDS, STANDARD_PACK, type Bag } from "../data/items";
+import { CHAPTERS } from "../data/story";
 import type { Unlock } from "../data/unlocks";
 import { STEP_MS } from "../render/renderer";
 import { claim, finishRun, loadPrep, loadProfile, loadRun, OWNER_KEY, owns, savePrep, saveRun, type Profile } from "../save/save";
+import { saveTrip, STORY_OWNER_KEY } from "../save/story";
 import { loadGuide, saveGuide, type Guide } from "../save/guide";
 import { award, loadProgress, recordSeen } from "../save/progress";
 import { nextTip, tipDone, type ShownTip } from "./guide";
+import { useStory } from "./story";
 import { cuesOf } from "../audio/cues";
 import { playCues } from "./sound";
 import { describe, effectText, type Message } from "./messages";
 
-export type Panel = "bag" | "camp" | "codex" | "help" | "leave" | "menu" | "site" | "sound" | null;
+export type Panel = "bag" | "camp" | "codex" | "craft" | "help" | "leave" | "menu" | "site" | "sound" | "spot" | null;
 
 /** 一局结束后的余火结算。 */
 export interface Reward {
@@ -28,7 +32,7 @@ export interface Reward {
 }
 
 interface Ui {
-  screen: "title" | "prep" | "game";
+  screen: "title" | "prep" | "hub" | "storyPrep" | "game";
   run: GameState | null;
   /** 走到 run 这个状态的那一回合里发生的事，供动画使用。 */
   events: readonly GameEvent[];
@@ -61,6 +65,11 @@ interface Ui {
   /** 去备包；带上种子就是再走一遍同一张图。 */
   toPrep: (seed?: string) => void;
   start: () => void;
+  /** 故事模式：有没走完的一趟就接着走，否则去火塘。 */
+  toStory: () => void;
+  toHub: () => void;
+  toStoryPrep: () => void;
+  startTrip: () => void;
   resume: () => void;
   act: (action: Action) => void;
   /** 走到脚下能互动就互动；没拿遗物就出洞时先确认。 */
@@ -69,9 +78,15 @@ interface Ui {
   stopWalk: () => void;
 }
 
+/** 这一趟要找的东西到手了吗。 */
+export const hasGoal = (run: GameState): boolean => run.bag[run.story ? CHAPTERS[run.story.chapter].item : "relic"] > 0;
+
 const LOG_SIZE = 4;
 const storage = window.localStorage;
 const TAB = crypto.randomUUID();
+/** 两种模式各有各的存档，也各占各的标签页。 */
+const ownerOf = (run: GameState): string => (run.story ? STORY_OWNER_KEY : OWNER_KEY);
+const save = (run: GameState): boolean => (run.story ? saveTrip(storage, run) : saveRun(storage, run));
 /** 自动行走时不值得停下来的事。 */
 const TRIVIAL = new Set(["moved", "oilAdded", "phantom", "phantomGone", "iceHeld"]);
 
@@ -107,7 +122,7 @@ export const useGame = create<Ui>()((set, get) => {
   const advance = (action: Action): boolean => {
     const { run } = get();
     if (!run || run.status !== "exploring") return true;
-    if (!owns(storage, TAB)) {
+    if (!owns(storage, TAB, ownerOf(run))) {
       clearWalk();
       set({ away: true, panel: null });
       return true;
@@ -116,17 +131,23 @@ export const useGame = create<Ui>()((set, get) => {
     say(result.events.map(describe).filter((m) => m !== null));
     playCues(cuesOf(run, result.state, result.events));
     if (result.state === run) return true;
-    set({ run: result.state, events: result.events, progress: recordSeen(storage, get().progress, observed(result.state)) });
+    set({ run: result.state, events: result.events, ...noted(result.state) });
     guideOn(result.state);
     const hurt = result.events.filter((e) => e.type === "hurt");
     if (hurt.length) set({ hit: { id: ++messageId, text: hurt.map((e) => effectText(e.damage)).join("　") } });
     if (result.state.status !== "exploring") {
-      set({ ...settle(result.state), saved: null, panel: null, tip: null });
-    } else if (!saveRun(storage, result.state) && !get().notice) {
+      if (run.story) {
+        useStory.getState().settle(result.state);
+        set({ panel: null, tip: null });
+      } else set({ ...settle(result.state), saved: null, panel: null, tip: null });
+    } else if (!save(result.state) && !get().notice) {
       set({ notice: "浏览器不允许保存，刷新后无法续玩。" });
     }
     return result.events.some((e) => !TRIVIAL.has(e.type));
   };
+
+  /** 图鉴只记肉鸽里见过的；故事有自己的手记。 */
+  const noted = (run: GameState) => (run.story ? {} : { progress: recordSeen(storage, get().progress, observed(run)) });
 
   /** 收起已经照做的提示，再看有没有新的要说。 */
   const guideOn = (run: GameState) => {
@@ -151,8 +172,8 @@ export const useGame = create<Ui>()((set, get) => {
   };
 
   const enter = (run: GameState, text: string) => {
-    claim(storage, TAB);
-    set({ screen: "game", run, events: [], saved: null, panel: null, notice: null, away: false, hit: null, log: [], reward: null, tip: null, progress: recordSeen(storage, get().progress, observed(run)) });
+    claim(storage, TAB, ownerOf(run));
+    set({ screen: "game", run, events: [], saved: null, panel: null, notice: null, away: false, hit: null, log: [], reward: null, tip: null, ...noted(run) });
     guideOn(run);
     say([{ text, tone: "plain" }]);
   };
@@ -160,14 +181,17 @@ export const useGame = create<Ui>()((set, get) => {
   const goTitle = (notice: string | null) => {
     clearWalk();
     const { run, away } = get();
-    const kept = away || run?.status !== "exploring" ? null : run;
+    const kept = away || run?.status !== "exploring" || run.story ? null : run;
+    useStory.getState().refresh();
     set({ screen: "title", saved: latest(kept), profile: loadProfile(storage), progress: loadProgress(storage).progress, run: null, panel: null, away: false, tip: null, notice });
   };
 
   window.addEventListener("storage", (e) => {
     const { screen, run, away } = get();
-    if (screen !== "game") set({ saved: latest(null), profile: loadProfile(storage), progress: loadProgress(storage).progress });
-    else if (!away && run?.status === "exploring" && e.key === OWNER_KEY && !owns(storage, TAB)) {
+    if (screen !== "game") {
+      useStory.getState().refresh();
+      set({ saved: latest(null), profile: loadProfile(storage), progress: loadProgress(storage).progress });
+    } else if (!away && run?.status === "exploring" && e.key === ownerOf(run) && !owns(storage, TAB, ownerOf(run))) {
       clearWalk();
       set({ away: true, panel: null });
     }
@@ -248,6 +272,26 @@ export const useGame = create<Ui>()((set, get) => {
       if (run) enter(run, "接着上次的脚步继续走。");
       else goTitle("那次探险已经在另一个标签页结束了。");
     },
+    toStory: () => {
+      useStory.getState().refresh();
+      const { saved: trip, issue } = useStory.getState();
+      if (issue === "newer") return;
+      if (trip) enter(trip, "接着上次的脚步继续走。");
+      else get().toHub();
+    },
+    toHub: () => {
+      clearWalk();
+      set({ screen: "hub", run: null, panel: null, away: false, tip: null, notice: null });
+      useStory.getState().arrive();
+    },
+    toStoryPrep: () => set({ screen: "storyPrep" }),
+    startTrip: () => {
+      const run = useStory.getState().leave();
+      if (!run) return get().toStory();
+      enter(run, CHAPTERS[run.story!.chapter].aim + "。");
+      const { lost } = run.story!;
+      if (lost) say([{ text: `上次掉的包还在第 ${lost.layer} 层，小地图上有记号。`, tone: "plain" }]);
+    },
     act: (action) => {
       clearWalk();
       advance(action);
@@ -258,7 +302,10 @@ export const useGame = create<Ui>()((set, get) => {
       if (!run) return;
       const target = interactionAt(run)?.type;
       if (target === "site") set({ panel: "site" });
-      else if (target === "exit" && run.bag.relic === 0) set({ panel: "leave" });
+      else if (target === "spot") {
+        if (spotHere(run)!.id === "lost") advance({ type: "visit" });
+        else set({ panel: "spot" });
+      } else if (target === "exit" && !hasGoal(run)) set({ panel: "leave" });
       else advance({ type: "interact" });
     },
     walkTo: (target) => {

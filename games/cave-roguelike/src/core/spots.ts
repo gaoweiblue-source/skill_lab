@@ -10,8 +10,7 @@ const itemsOf = (bag: Partial<Bag>): [ItemId, number][] => ALL_ITEM_IDS.flatMap(
 /** 这个地点还有没有事可做。目标物在身上时就不用再拿；倒下后没捡回来，可以重新拿一份。 */
 export function spotOpen(s: GameState, spot: Spot): boolean {
   const { gives } = SPOTS[spot.id];
-  if (spot.id === "lost") return s.story!.lost !== null;
-  return gives ? s.bag[gives] === 0 : !s.story!.done.includes(spot.id);
+  return !s.story!.done.includes(spot.id) && (!gives || s.bag[gives] === 0);
 }
 
 /** 脚下的地点；同一处有好几样时按顺序来，所以关卡挡在营地前面。 */
@@ -41,13 +40,11 @@ export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
       if (left) piles.push({ pos: s.pos, item, count: left });
     }
     events.push({ type: "recovered", items });
-    return withFloor(withTrip({ ...s, bag }, { lost: null }), { piles });
+    return withFloor(withTrip({ ...s, bag }, { lost: null }), { piles, spots: floorOf(s).spots!.filter((o) => o.id !== "lost") });
   }
   if (def.gives) {
-    const bag = withItem(s.bag, def.gives, 1);
-    if (!fits(bag)) return "tooHeavy";
     events.push({ type: "visited", id: spot.id, learned: null });
-    return { ...s, bag };
+    return { ...s, bag: withItem(s.bag, def.gives, 1) };
   }
   const learned = def.teaches && !story.recipes.includes(def.teaches) ? def.teaches : null;
   events.push({ type: "visited", id: spot.id, learned });

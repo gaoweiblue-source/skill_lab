@@ -1,10 +1,13 @@
 import { ventPhase } from "../core/dangers";
-import { beastVisible, floorOf, lampLit } from "../core/game";
+import { beastVisible, caveOf, floorOf, lampLit } from "../core/game";
 import { at, distance, inMap, xOf, yOf } from "../core/grid";
+import { hasLamp } from "../core/rules";
 import { optionsLeft } from "../core/sites";
+import { spotOpen } from "../core/spots";
 import type { Beast, GameEvent, GameState } from "../core/types";
 import type { CaveId } from "../data/caves";
 import { LOOT_IDS } from "../data/items";
+import { SPOTS } from "../data/story";
 import { paintFallingRocks, paintHazard, paintSplash } from "./hazards";
 import { ITEM_ART } from "./icons";
 import { flickerAt, lightMap, shade, type LightMap } from "./light";
@@ -12,6 +15,7 @@ import { hash } from "./noise";
 import { DARKER, ink, LIGHT, VOID, WHITE } from "./palette";
 import { Frame } from "./raster";
 import { BAT_ART, BAT_SPOTS, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
+import { SPOT_ART } from "./story-art";
 import { paintTerrain, TILE } from "./terrain";
 
 /** 走一格的动画时长，也是按住方向键时的行走速度。 */
@@ -93,7 +97,7 @@ export class Scene {
     if (!state || !light) return;
     const floor = floorOf(state);
     const key = `${state.id}/${state.layer}`;
-    if (this.terrain?.key !== key) this.terrain = { key, frame: paintTerrain(floor, state.cave, state.layer === 1) };
+    if (this.terrain?.key !== key) this.terrain = { key, frame: paintTerrain(floor, caveOf(state), state.layer === 1) };
 
     const time = still ? 0 : now;
     const beat = (ms: number, count: number, shift = 0) => (Math.floor(time / ms) + shift) % count;
@@ -118,6 +122,13 @@ export class Scene {
       const open = optionsLeft(s).length > 0;
       const speed = s.kind === "voice" ? 700 : 260;
       frame.draw(frames[open ? beat(speed, frames.length) : 0], sx(s.pos), sy(s.pos), false, open ? undefined : DARKER);
+    }
+    // 同一格先画后面的：断崖没过去之前，看不清对面的营地。
+    for (const o of [...(floor.spots ?? [])].reverse()) {
+      const open = spotOpen(state, o);
+      if (!open && SPOTS[o.id].kind === "cliff") continue;
+      frame.draw(SPOT_ART[o.id], sx(o.pos), sy(o.pos) - (o.id === "lost" ? beat(450, 2) : 0), false, open || SPOTS[o.id].gives ? undefined : DARKER);
+      if (open && !still) glint(frame, sx(o.pos) + 3, sy(o.pos) + 2, time + o.pos * 370);
     }
     state.phantoms.forEach((p, i) => {
       if (still || beat(90, 7, i * 3)) frame.draw(ITEM_ART.crystal, sx(p) + 2, sy(p) + 2 - beat(450, 2));
@@ -149,7 +160,7 @@ export class Scene {
     for (const actor of actors.sort((a, b) => a.y - b.y)) actor.draw();
     if (this.hurtBy?.kind === "rockfall" && hurtFor < FALL_MS) paintFallingRocks(frame, heroX - camera.x, heroY - camera.y, hurtFor / FALL_MS);
     if (this.hurtBy?.kind === "thinIce" && hurtFor < FALL_MS) paintSplash(frame, heroX - camera.x, heroY - camera.y, hurtFor / FALL_MS);
-    if (!still) motes(frame, state.cave, light, camera.x, camera.y, time, floor.tiles, floor.fires);
+    if (!still) motes(frame, caveOf(state), light, camera.x, camera.y, time, floor.tiles, floor.fires);
 
     const flicker = still ? { lamp: 0, fire: 0, flare: 0 } : flickerAt(now);
     const flareFor = now - this.flaredAt;
@@ -168,7 +179,7 @@ export class Scene {
     // 受伤时闪两下白，和飘字、日志一起出现。
     const swap = hurtFor < HURT_MS && Math.floor(hurtFor / 70) % 2 === 0 ? WHITE : night;
     const lantern = () => {
-      if (!state.bag.lamp) return;
+      if (!hasLamp(state.bag)) return;
       const [dx, dy] = LANTERN_AT[this.facing];
       frame.draw(lampLit(state) ? LANTERN_ART.on : LANTERN_ART.off, x + dx, y + dy + (walking ? 0 : breath), false, swap);
     };

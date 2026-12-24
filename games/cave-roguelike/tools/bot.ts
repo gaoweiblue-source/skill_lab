@@ -16,6 +16,10 @@ export interface BotOptions {
   loot?: boolean;
   /** 对危险视而不见，走最短路硬闯，用来衡量危险有多重。 */
   careless?: boolean;
+  /** 故事模式用：现在要去哪；undefined 表示还不知道，继续探路。 */
+  goal?: (s: GameState) => number | undefined;
+  /** 再重也要捡的东西。 */
+  need?: (item: ItemId) => boolean;
 }
 
 const MAX_TURNS = 5000;
@@ -75,7 +79,7 @@ export function decide(s: GameState, opts: BotOptions = {}): Action {
   }
   if (stats.strength <= 30 && bag.herb > 0) return { type: "use", item: "herb" };
 
-  const useful = (item: ItemId) => !LOOT_IDS.includes(item) && item !== "tent" && bagWeight(bag) < 16;
+  const useful = (item: ItemId) => opts.need?.(item) || (!LOOT_IDS.includes(item) && item !== "tent" && bagWeight(bag) < 16);
   const here = interactionAt(s);
   if (here?.type === "site") {
     const option = wish(s, floor.sites.find((site) => site.pos === s.pos)!, opts);
@@ -97,17 +101,17 @@ export function decide(s: GameState, opts: BotOptions = {}): Action {
 
   if (bag.emptyBag > 0 || stats.water <= 50) {
     const spring = near(floor.springs.filter((p) => p.left > 0).map((p) => p.pos));
-    if (spring !== undefined) return toward( spring);
+    if (spring !== undefined) return toward(spring);
   }
   const site = near(floor.sites.filter((o) => wish(s, o, opts)).map((o) => o.pos));
-  if (site !== undefined) return toward( site);
+  if (site !== undefined) return toward(site);
   const wanted = (item: ItemId) => (opts.loot && item !== "relic" && LOOT_IDS.includes(item) && bagWeight(bag) < 17) || useful(item);
   const pile = near(floor.piles.filter((p) => wanted(p.item) && fits(withItem(bag, p.item, 1))).map((p) => p.pos));
-  if (pile !== undefined) return toward( pile);
+  if (pile !== undefined) return toward(pile);
 
-  const goal = bag.relic > 0 ? floor.up : (floor.down ?? floor.piles.find((p) => p.item === "relic")?.pos ?? floor.up);
+  const goal = opts.goal ? opts.goal(s) : bag.relic > 0 ? floor.up : (floor.down ?? floor.piles.find((p) => p.item === "relic")?.pos ?? floor.up);
   if (s.pos === goal) return { type: "interact" };
-  if (search.dist[goal] > 0) return toward( goal);
+  if (goal !== undefined && search.dist[goal] > 0) return toward(goal);
 
   const frontier = search.order.find(
     (p) =>
@@ -119,7 +123,7 @@ export function decide(s: GameState, opts: BotOptions = {}): Action {
       }),
   );
   if (frontier === undefined) return { type: "wait" };
-  return toward( frontier);
+  return toward(frontier);
 }
 
 export function play(seed: number, cave: CaveId, bag: Bag, opts: BotOptions = {}): { state: GameState; actions: Action[]; lost: number } {

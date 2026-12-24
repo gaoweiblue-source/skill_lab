@@ -52,7 +52,7 @@ export type ItemId = (typeof ALL_ITEM_IDS)[number];
 export interface ItemDef {
   name: string;
   weight: number;
-  /** 每一叠占的格子数。 */
+  /** 每一叠占的格子数；故事的目标物不占格，背包满了也拿得走。 */
   slots: number;
   stack: number;
   /** 出发时最多能带几件；0 表示只能在洞里得到。 */
@@ -102,12 +102,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   salve: { name: "药膏", weight: 0.6, slots: 1, stack: 2, packMax: 0, desc: "力量 +28" },
   soup: { name: "热菌汤", weight: 0.8, slots: 1, stack: 2, packMax: 0, desc: "食物 +30，精神 +10" },
   stew: { name: "矿工炖锅", weight: 1, slots: 1, stack: 2, packMax: 0, desc: "食物 +35，力量 +15，精神 +10" },
-  notebook: { name: "老岑的手记", weight: 0.3, slots: 1, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘" },
-  rubbing: { name: "石碑拓片", weight: 0.3, slots: 1, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘" },
+  notebook: { name: "老岑的手记", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  rubbing: { name: "石碑拓片", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
 };
 
 /** 能换分的战利品。 */
-export const LOOT_IDS = ITEM_IDS.filter((id) => ["crystal", "coin", "fossil", "pearl", "opal", "relic"].includes(id));
+export const LOOT_IDS: readonly ItemId[] = ITEM_IDS.filter((id) => ["crystal", "coin", "fossil", "pearl", "opal", "relic"].includes(id));
 
 export type Bag = Record<ItemId, number>;
 

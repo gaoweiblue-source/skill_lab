@@ -58,3 +58,6 @@ export const rulesOf = (s: GameState): Rules => (s.story ? rulesFor(s.story.attr
 
 const LAMPS: readonly ItemId[] = ["lamp", "minerLamp", "everLamp"];
 export const hasLamp = (bag: Bag): boolean => LAMPS.some((id) => bag[id] > 0);
+
+/** 背到多重以内不额外费力，单位千克。 */
+export const easyWeight = (s: GameState): number => Math.round(rulesOf(s).freeLoadRatio * B.maxWeight * 10) / 10;

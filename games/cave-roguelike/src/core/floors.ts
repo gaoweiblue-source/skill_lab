@@ -1,5 +1,4 @@
-import { rogueLayer, type LayerSpec } from "../data/caves";
-import { LAYERS } from "../data/caves";
+import { LAYERS, rogueLayer, type LayerSpec } from "../data/caves";
 import { CHAPTERS } from "../data/story";
 import { dress } from "../gen/dress";
 import { buildFloor } from "../gen/floor";
@@ -39,6 +38,6 @@ export function makeFloor(s: Place, layer: number): Floor {
   const raw = buildFloor(floorRng(s.seed, layer), { ...spec, relic: true });
   const goal = raw.down ?? raw.piles.find((p) => p.item === "relic")!.pos;
   const floor = dress({ ...raw, piles: raw.piles.filter((p) => p.item !== "relic") }, spec, floorRng(s.seed ^ 0x5bd1e995, layer), goal);
-  const lost = story.lost?.layer === layer ? [{ id: "lost" as const, pos: story.lost.pos }] : [];
+  const lost = story.lost?.chapter === story.chapter && story.lost.layer === layer ? [{ id: "lost" as const, pos: story.lost.pos }] : [];
   return { ...floor, seen: unpackSeen(story.maps[layer - 1]), spots: [...lost, ...floor.spots!] };
 }

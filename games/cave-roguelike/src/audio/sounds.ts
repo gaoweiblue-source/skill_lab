@@ -49,6 +49,10 @@ export const SOUNDS = define({
     layers: [...chime([392, 523, 659, 784, 1047], 0.13, 0.7, 0.24), { wave: "sine", from: 98, attack: 0.05, decay: 1.6, gain: 0.35 }],
     echo: 0.6,
   },
+  // 拼合：两声金属轻碰，接一个上行的和音。
+  craft: { layers: [step(3200, 0.04, 0.35, 2), { ...step(2400, 0.05, 0.35, 2), at: 0.11 }, ...chime([523, 659, 880], 0.07, 0.35, 0.2).map((l) => ({ ...l, at: l.at! + 0.2 }))], echo: 0.35 },
+  page: { level: 2.5, layers: [step(1800, 0.09, 0.3, 0.7), { ...step(2600, 0.06, 0.2, 0.8), at: 0.06 }], echo: 0.1, vary: 0.1 },
+  hook: { level: 1.5, layers: [{ wave: "noise", from: 700, to: 2200, attack: 0.12, decay: 0.2, gain: 0.35, filter: "bandpass", q: 1.5 }, { ...step(3000, 0.06, 0.5, 2.5), at: 0.34 }, { wave: "triangle", from: 1100, to: 900, at: 0.34, decay: 0.25, gain: 0.2 }], echo: 0.6 },
   drop: { layers: [step(700, 0.1, 0.4), { wave: "sine", from: 150, to: 70, decay: 0.1, gain: 0.4 }], echo: 0.15 },
   eat: { level: 4, layers: [0, 0.12, 0.25].map((at) => ({ ...step(1300, 0.06, 0.4, 1.2), at })), vary: 0.1 },
   drink: { layers: [0, 0.13, 0.26].map((at) => ({ wave: "sine", from: 260, to: 520, at, attack: 0.02, decay: 0.08, gain: 0.32 })), vary: 0.08 },

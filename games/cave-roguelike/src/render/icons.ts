@@ -17,6 +17,20 @@ const WATER = art(`
 ...k66666k..
 ....kkkkk...`);
 
+const MINER_LAMP = art(`
+....kkkk....
+...k4..4k...
+...kkkkkk...
+..kWggggGkk.
+..kYwwykCck.
+.kkYwwyCwwck
+.kkyYYoCwwck
+..koyyokCck.
+..kWggggGkk.
+..kgGGGGKk..
+..kgGGGGKk..
+..kkkkkkkk..`);
+
 /** 12 × 12 物品图标，光从左上来。 */
 export const ITEM_ART: Record<ItemId, Art> = {
   tent: art(`
@@ -267,6 +281,218 @@ kykCbkkCbkok
 ..kyYwYYok..
 ...koooo9k..
 ....kkkkk...`),
+  // ---- 故事模式
+  rope: art(`
+............
+...kkkkkk...
+..ktt4tt4k..
+.kt4kkkk44k.
+.k4kttt4k4k.
+.ktkt44tk4k.
+.k4k4tt4k3k.
+.kt4kkkk43k.
+..k4t4t43kk.
+...kkkkkk4k.
+........k4tk
+.........kk.`),
+  iron: art(`
+............
+......kkkk..
+.....kwWWgk.
+....kwWWgGk.
+...kwWWgGk..
+..kwWWgGGk..
+..kWWgGGk...
+.kwWgGgk....
+.kWgGGk.....
+kWgGGkk.....
+kkGkk.......
+.kk.........`),
+  hide: art(`
+.kk......kk.
+k43kkkkkk34k
+.k44t44t43k.
+..kt4444tk..
+..k4t44t4k..
+..k444444k..
+..k4t44t3k..
+..k444443k..
+.k44t44433k.
+k443k33k334k
+.kkk.kk.kkk.
+............`),
+  glowcap: art(`
+....kkkk....
+..kkcCCckk..
+.kcCwCCCcbk.
+kcCCCCwCccbk
+kbcCcccccbBk
+.kkbbbbbBkk.
+...kkWWkk...
+....kwWk....
+....kwWk.kk.
+..kkkwWkkcbk
+.kcbkwWgkWk.
+..kk.kkkkkk.`),
+  moss: art(`
+............
+..k..kk..k..
+.kek.kek.ek.
+..kEkekkkE..
+.kkeEeEekek.
+keEkeEekEeEk
+kEe4Ee4eEe4k
+k4E4e4E4e43k
+.k3434343k..
+..kkkkkkkk..
+............
+............`),
+  wax: art(`
+............
+.....kkk....
+...kkYwtk...
+..kYwYtt4k..
+.kYwYttt4k..
+.kYYttt44kk.
+kYtttt44ktk.
+kttt4444kttk
+kt444433kkkk
+.k3333kkk...
+..kkkk......
+............`),
+  grapple: art(`
+...k....k...
+..kWk..kWk..
+.kwk.kk.kgk.
+.kWk.kk.kgk.
+.kWgkwWkgGk.
+..kWgWWgGk..
+...kkWgkk...
+....kWgk....
+...kkttk....
+..kt4kk4tk..
+..k4tt44kk..
+...kkkkk....`),
+  strap: art(`
+............
+...kkkkkk...
+..k444443k..
+.k43kkkk33k.
+.k4k....k3k.
+.k4k....k3k.
+.k4k....k3k.
+kyyyk...k3k.
+kykyk..k33k.
+kyyykkk33k..
+.kkk44433k..
+...kkkkkk...`),
+  rig: art(`
+..k....k....
+.kWk..kgk.kk
+.kWgkkgGkk4k
+..kWWggkk43k
+...kWgkk43k.
+...kttk43k..
+.k44k43k4k..
+.k4kk3k.k4k.
+kyyykk..k3k.
+kykykkkk33k.
+kyyyk44433k.
+.kkkkkkkkk..`),
+  lens: art(`
+....kkkk....
+..kkWWggkk..
+.kWgkkkkgGk.
+.kgkCwcckGk.
+kWkCwCccbkGk
+kgkwCcccbkGk
+kgkCccccbkGk
+kgkccccbbkGk
+.kgkcbbbkGk.
+.kGgkkkkGGk.
+..kkGGGGkk..
+....kkkk....`),
+  waxBrick: art(`
+............
+............
+.kkkkkkkkkk.
+kYtYeYtYEttk
+kteYttEYte4k
+ktYtEtYtet4k
+kkkkkkkkkkkk
+k4E44e44433k
+k44e44E4433k
+.kkkkkkkkkk.
+............
+............`),
+  salve: art(`
+............
+...kkkkkk...
+..kt4444tk..
+..kkkkkkkk..
+..kwWWWgGk..
+.kwWeeeegGk.
+.kWeeYeeEGk.
+.kWeeeeEEGk.
+.kWgeEEEgGk.
+.kggGGGGGKk.
+..kkkkkkkk..
+............`),
+  soup: art(`
+...w..w..w..
+..w..w..w...
+...w..w..w..
+............
+.kkkkkkkkkk.
+k4oyCoyoyo3k
+k4yoocyoCy3k
+kt4oyoyoc43k
+.kt4444443k.
+..kt44433k..
+...k3333k...
+....kkkk....`),
+  stew: art(`
+....w..w....
+...w..w.....
+..kkkkkkkk..
+.kWggggggGk.
+kkkrooeorkkk
+kWkorreookGk
+kkWggggggGkk
+.kWggGGGGGk.
+.kgGGGGGGKk.
+.kgGGGGGKKk.
+..kGGGGKKk..
+...kkkkkk...`),
+  notebook: art(`
+............
+..kkkkkkkk..
+.kR99999RRk.
+.kR9tttt9Rk.
+.kR9t11t9Rk.
+.kR9tttt9Rk.
+.kR99999RRk.
+.kR9RRRR9Rk.
+.k8RRRRRRRk.
+.kkwWwWwWwk.
+.k88888888k.
+..kkkkkkkk..`),
+  rubbing: art(`
+..kkkkkkkk..
+.kWwwwwwwWk.
+.kkkkkkkkkk.
+..kKKwKKKk..
+..kKwKwwKk..
+..kKKKwKKk..
+..kKwwKwKk..
+..kKKwKKKk..
+..kKwKKwKk..
+.kkkkkkkkkk.
+.kWwwwwwWgk.
+..kkkkkkkk..`),
+  glowBag: recolor(WATER, { b: "C", c: "w", B: "c", 6: "b", 2: "c" }),
+  minerLamp: MINER_LAMP,
+  everLamp: recolor(MINER_LAMP, { g: "y", W: "Y", G: "o", K: "9" }),
 };
 
 const SPEAKER = art(`

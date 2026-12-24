@@ -1,3 +1,4 @@
+import { CHAPTERS } from "../data/story";
 import { SITES, type SiteOption, type SiteOptionId } from "../data/sites";
 import { fits, withItem } from "./bag";
 import { at, flood, inMap, pathTo, xOf, yOf } from "./grid";
@@ -17,10 +18,10 @@ export const siteHere = (s: GameState): Site | undefined =>
 export const canAfford = (s: GameState, option: SiteOption): boolean =>
   STATS.every((k) => s.stats[k] + (option.effect[k] ?? 0) > 0);
 
-/** 本层的目标：下行口，或最底层的遗物。 */
+/** 本层的目标：下行口，或最底层的遗物；故事里是章节目标。 */
 function goalOf(s: GameState): number | null {
   const floor = floorOf(s);
-  return floor.down ?? floor.piles.find((p) => p.item === "relic")?.pos ?? null;
+  return floor.down ?? floor.piles.find((p) => p.item === "relic")?.pos ?? floor.spots?.find((o) => o.id === CHAPTERS[s.story!.chapter].goal)?.pos ?? null;
 }
 
 function revealPath(s: GameState): GameState {

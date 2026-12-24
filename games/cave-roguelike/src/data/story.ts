@@ -121,6 +121,8 @@ export interface Chapter {
   /** 火塘和备包页上的一句话目标。 */
   aim: string;
   advice: string;
+  /** 第一次来回大约多少步。 */
+  steps: number;
   layers: readonly StoryLayer[];
 }
 
@@ -130,11 +132,12 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
   prologue: {
     name: "序章",
     title: "熄",
-    seed: 1,
+    seed: 28,
     goal: "pro-camp",
     item: "notebook",
     aim: "找到老岑的第一处营地，把手记带回来",
     advice: "只有一层，标准包足够。",
+    steps: 120,
     layers: [
       lime(14, {
         last: true,
@@ -160,11 +163,12 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
   echo: {
     name: "第一章",
     title: "回声",
-    seed: 1,
+    seed: 29,
     goal: "echo-stele",
     item: "rubbing",
     aim: "到第 3 层找引火人石碑，拓下碑文带回来",
     advice: "溶洞黑，路也长，最磨精神。多带柴和灯油，钩绳别忘了。",
+    steps: 420,
     layers: [
       lime(14, {
         spots: [
