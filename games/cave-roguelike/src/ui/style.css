@@ -1297,7 +1297,8 @@ em {
   min-width: 0;
 }
 [data-layout="side"] .prep {
-  grid-template: "cave store" auto "bag store" 1fr / 1fr 1.35fr;
+  /* 写 1fr 的话，跨行的仓库撑不开网格，最后几样会被底栏盖住。 */
+  grid-template: "cave store" auto "bag store" minmax(min-content, 1fr) / 1fr 1.35fr;
 }
 [data-layout="side"] .col-cave {
   grid-area: cave;

@@ -5,18 +5,22 @@ import { rulesFor } from "../core/rules";
 import { STATS } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, STANDARD_PACK, type ItemId } from "../data/items";
+import { kindOf, type Kind } from "../data/recipes";
 import { CHAPTER_IDS, CHAPTERS } from "../data/story";
 import { listItems, STAT_NAMES } from "./messages";
 import { BagGrid, describeItem, ItemIcon, Meter, StatIcon } from "./parts";
 import { useGame } from "./store";
 import { useStory } from "./story";
 
+/** 仓库里先列要带的，素材放最后。 */
+const SHELVES: readonly Kind[] = ["supply", "gear", "made", "raw"];
+
 export function StoryPrep() {
   const { story, chapter, pack, setChapter, setPack } = useStory();
   const { startTrip, toHub } = useGame();
   const { layers, aim, advice, steps } = CHAPTERS[chapter];
   const range = estimateFor(layers, pack, rulesFor(story.attrs, pack));
-  const goods = ALL_ITEM_IDS.filter((id) => supplyOf(story, id) > 0);
+  const goods = SHELVES.flatMap((kind) => ALL_ITEM_IDS.filter((id) => kindOf(id) === kind && supplyOf(story, id) > 0));
   const lost = story.lost?.chapter === chapter ? story.lost : null;
   const standard = trimPack(story, STANDARD_PACK);
   const change = (item: ItemId, delta: number) => setPack(withItem(pack, item, delta));
