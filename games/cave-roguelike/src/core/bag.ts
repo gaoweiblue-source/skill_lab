@@ -19,6 +19,9 @@ export function bagSlots(bag: Bag): number {
 export const fits = (bag: Bag): boolean =>
   bagWeight(bag) <= BALANCE.maxWeight && bagSlots(bag) <= BALANCE.maxSlots;
 
+/** 身上的衣物让体感温度变化多少。 */
+export const gearWarmth = (bag: Bag): number => (bag.cloak > 0 ? BALANCE.cloakWarmth : 0) + (bag.mantle > 0 ? BALANCE.mantleWarmth : 0);
+
 export const withItem = (bag: Bag, item: ItemId, delta: number): Bag => ({ ...bag, [item]: bag[item] + delta });
 
 export const canPack = (bag: Bag): boolean =>

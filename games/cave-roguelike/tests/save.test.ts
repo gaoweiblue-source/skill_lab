@@ -4,16 +4,7 @@ import type { GameState } from "../src/core/types";
 import { makeBag, STANDARD_PACK } from "../src/data/items";
 import { claim, finishRun, loadPrep, loadProfile, loadRun, owns, savePrep, saveRun, type Store } from "../src/save/save";
 import { play } from "../tools/bot";
-
-function memory(): Store & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return {
-    data,
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => void data.set(k, v),
-    removeItem: (k) => void data.delete(k),
-  };
-}
+import { memory } from "./helpers";
 
 const RUN_KEY = "cave-roguelike/run";
 

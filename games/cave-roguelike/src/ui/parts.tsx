@@ -59,15 +59,15 @@ export function BagGrid({ bag, selected, onSelect }: { bag: Bag; selected?: Item
   );
 }
 
-export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose?: () => void }) {
+export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   return (
     <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
-      <section className="panel dialog" role="dialog" aria-label={title}>
+      <section className={wide ? "panel dialog broad" : "panel dialog"} role="dialog" aria-label={title}>
         <h2>
           {title}
           {onClose && (
             <button className="ghost" onClick={onClose} aria-label="关闭">
-              Esc 关闭
+              <kbd>Esc</kbd> 关闭
             </button>
           )}
         </h2>

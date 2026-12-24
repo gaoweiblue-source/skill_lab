@@ -1,8 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Action, GameState, Stat } from "../src/core/types";
 import type { CaveId } from "../src/data/caves";
 import { CAVES } from "../src/data/caves";
-import { ITEM_IDS, ITEMS, type Bag } from "../src/data/items";
+import { ITEM_IDS, ITEMS, type Bag, type ItemId } from "../src/data/items";
 import { SITES } from "../src/data/sites";
 import { play, type BotOptions } from "../tools/bot";
 
@@ -24,57 +24,112 @@ export function findScript(cave: CaveId, bag: Bag, ending: "relic" | Stat, opts?
   throw new Error(`没找到结局为 ${ending} 的种子`);
 }
 
-const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
 const OPTIONS = Object.values(SITES).flatMap((s) => s.options);
-const USE_KEYS: Partial<Record<string, string>> = { ration: "1", water: "2", herb: "3" };
 
-export async function pack(page: Page, script: Script): Promise<void> {
-  await page.goto(`/?seed=${script.seed}`);
-  await page.getByRole("button", { name: "新的探险" }).click();
-  await page.getByRole("button", { name: CAVES[script.cave].name }).click();
-  await page.getByRole("button", { name: "清空" }).click();
-  for (const id of ITEM_IDS) {
-    for (let n = 0; n < script.bag[id]; n++) await page.getByRole("button", { name: `多带${ITEMS[id].name}` }).click();
+/** 直接给足余火，跳过解锁过程；已有进度时不改动。 */
+export const unlockAll = (page: Page) =>
+  page.addInitScript(() => {
+    const key = "cave-roguelike/progress";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, value: { embers: 99, granted: [], seen: [], lastRunId: null } }));
+  });
+
+/** 键盘和触屏各有一套操作方式，走的是同一串动作。 */
+export interface Hands {
+  press: (target: Locator) => Promise<void>;
+  move: (dx: number, dy: number) => Promise<void>;
+  interact: () => Promise<void>;
+  use: (item: ItemId) => Promise<void>;
+  button: (name: "camp" | "bag" | "wait" | "flare") => Promise<void>;
+}
+
+const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
+const USE_KEYS: Partial<Record<ItemId, string>> = { ration: "1", water: "2", herb: "3", tea: "4", jerky: "5" };
+const KEYS = { camp: "c", bag: "b", wait: "q", flare: "f" };
+
+export const keyboard = (page: Page): Hands => ({
+  press: (target) => target.click(),
+  move: (dx, dy) => page.keyboard.press(ARROWS[`${dx},${dy}`]),
+  interact: () => page.keyboard.press("e"),
+  use: (item) => page.keyboard.press(USE_KEYS[item]!),
+  button: (name) => page.keyboard.press(KEYS[name]),
+});
+
+const PAD: Record<string, string> = { "0,-1": "向上走", "0,1": "向下走", "-1,0": "向左走", "1,0": "向右走" };
+const TOUCH_USE: Partial<Record<ItemId, string>> = { ration: "吃口粮", water: "喝水", herb: "用草药" };
+const TOUCH = { camp: "扎营", bag: "背包", wait: "等一下", flare: "举火" };
+
+export const touch = (page: Page): Hands => {
+  const acts = page.getByRole("navigation", { name: "操作" });
+  const tap = (name: string) => acts.getByRole("button", { name }).tap();
+  return {
+    press: (target) => target.tap(),
+    move: (dx, dy) => page.getByRole("button", { name: PAD[`${dx},${dy}`] }).tap(),
+    interact: () => page.locator(".acts .prompt").tap(),
+    use: async (item) => {
+      if (TOUCH_USE[item]) return tap(TOUCH_USE[item]);
+      await tap("背包");
+      await pick(page, item, (t) => t.tap());
+      await page.getByRole("button", { name: "使用" }).tap();
+      await page.getByRole("button", { name: "关闭" }).tap();
+    },
+    button: (name) => tap(TOUCH[name]),
+  };
+};
+
+/** 在背包里选中一样东西。与别的东西同格时，再点一下才会选中它。 */
+async function pick(page: Page, item: ItemId, press: Hands["press"]): Promise<void> {
+  for (let n = 0; n < 2; n++) {
+    await press(page.locator(".cell", { has: page.locator("img") }).and(page.getByRole("button", { name: `${ITEMS[item].name} ×` })).first());
+    if ((await page.locator(".detail b").first().textContent())!.startsWith(ITEMS[item].name)) break;
   }
 }
 
-export const enter = (page: Page) => page.getByRole("button", { name: "进洞" }).click();
+export async function pack(page: Page, script: Script, hands = keyboard(page)): Promise<void> {
+  const { press } = hands;
+  if (script.cave !== "limestone" || script.bag.tea + script.bag.jerky + script.bag.mantle + script.bag.bedroll > 0) await unlockAll(page);
+  await page.goto(`/?seed=${script.seed}`);
+  await press(page.getByRole("button", { name: "新的探险" }));
+  await press(page.getByRole("button", { name: CAVES[script.cave].name }));
+  await press(page.getByRole("button", { name: "清空" }));
+  for (const id of ITEM_IDS) {
+    for (let n = 0; n < script.bag[id]; n++) await press(page.getByRole("button", { name: `多带${ITEMS[id].name}` }));
+  }
+}
 
-export async function perform(page: Page, actions: Action[], pause = 0): Promise<void> {
+export const enter = (page: Page, hands = keyboard(page)) => hands.press(page.getByRole("button", { name: "进洞" }));
+
+export async function perform(page: Page, actions: Action[], { pause = 0, hands = keyboard(page) } = {}): Promise<void> {
+  const { press } = hands;
   for (const action of actions) {
     switch (action.type) {
       case "move":
-        await page.keyboard.press(ARROWS[`${action.dx},${action.dy}`]);
+        await hands.move(action.dx, action.dy);
         break;
       case "interact":
-        await page.keyboard.press("e");
+        await hands.interact();
         break;
       case "use":
-        await page.keyboard.press(USE_KEYS[action.item]!);
+        await hands.use(action.item);
         break;
       case "camp":
-        await page.keyboard.press("c");
-        await page.getByRole("button", { name: "休息", exact: true }).click();
+        await hands.button("camp");
+        await press(page.getByRole("button", { name: "休息", exact: true }));
         break;
       case "drop":
-        await page.keyboard.press("b");
-        // 与别的东西同格时，再点一下才会选中它。
-        for (let n = 0; n < 2; n++) {
-          await page.locator(".cell", { has: page.locator("img") }).and(page.getByRole("button", { name: `${ITEMS[action.item].name} ×` })).first().click();
-          if ((await page.locator(".detail b").first().textContent())!.startsWith(ITEMS[action.item].name)) break;
-        }
-        await page.getByRole("button", { name: "丢下" }).click();
-        await page.keyboard.press("Escape");
+        await hands.button("bag");
+        await pick(page, action.item, press);
+        await press(page.getByRole("button", { name: "丢下" }));
+        await press(page.getByRole("button", { name: "关闭" }));
         break;
       case "choose":
-        await page.keyboard.press("e");
-        await page.locator(".option", { hasText: OPTIONS.find((o) => o.id === action.option)!.label }).click();
+        await hands.interact();
+        await press(page.locator(".option", { hasText: OPTIONS.find((o) => o.id === action.option)!.label }));
         break;
       case "wait":
-        await page.keyboard.press("q");
+        await hands.button("wait");
         break;
       case "flare":
-        await page.keyboard.press("f");
+        await hands.button("flare");
         break;
       default:
         throw new Error(`脚本不支持 ${action.type}`);

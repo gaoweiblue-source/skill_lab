@@ -1,7 +1,7 @@
 import { BALANCE as B } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { BEAST } from "../data/dangers";
-import { bagWeight, withItem } from "./bag";
+import { bagWeight, gearWarmth, withItem } from "./bag";
 import { at, distance, hasSight, inMap, xOf, yOf } from "./grid";
 import type { StepContext } from "./survival";
 import { STATS, type Beast, type Floor, type GameEvent, type GameState, type Stats } from "./types";
@@ -35,7 +35,7 @@ export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s
 
 export function feltTemp(s: GameState, pos = s.pos): number {
   const floor = floorOf(s);
-  return floor.temps[pos] + (s.bag.cloak > 0 ? B.cloakWarmth : 0) + (nearFire(floor, pos) ? B.fireWarmth : 0);
+  return floor.temps[pos] + gearWarmth(s.bag) + (nearFire(floor, pos) ? B.fireWarmth : 0);
 }
 
 export const contextOf = (s: GameState): StepContext => ({

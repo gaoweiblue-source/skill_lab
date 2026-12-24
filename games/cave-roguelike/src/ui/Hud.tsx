@@ -5,11 +5,14 @@ import { stepCost } from "../core/survival";
 import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES, LAYERS } from "../data/caves";
+import { BEAST } from "../data/dangers";
 import { ITEMS, type ItemId } from "../data/items";
 import { SITES } from "../data/sites";
 import { dangerHint } from "./hints";
+import { press, useLayout } from "./layout";
 import { STAT_NAMES } from "./messages";
 import { MiniMap } from "./MiniMap";
+import { MovePad } from "./MovePad";
 import { ItemIcon, StatIcon } from "./parts";
 import { MuteButton } from "./SoundPanel";
 import { useGame } from "./store";
@@ -20,7 +23,7 @@ function promptText(run: GameState): string | null {
   switch (target.type) {
     case "pick": {
       const { name, weight } = ITEMS[target.item];
-      return target.fits ? `拾取${name}（${weight} kg）` : `${name}（${weight} kg）装不下，先按 B 丢东西`;
+      return target.fits ? `拾取${name}（${weight} kg）` : `${name}（${weight} kg）装不下，先${press("B", "背包")}丢东西`;
     }
     case "site":
       return `查看${SITES[target.kind].name}`;
@@ -42,55 +45,99 @@ const QUICK: { key: string; item: ItemId; label: string }[] = [
   { key: "2", item: "water", label: "喝水" },
   { key: "3", item: "herb", label: "用草药" },
 ];
+/** 后来解锁的，带了才占快捷栏的位置。 */
+const EXTRA: typeof QUICK = [
+  { key: "4", item: "tea", label: "喝苦茶" },
+  { key: "5", item: "jerky", label: "吃肉干" },
+];
 
-export function Hud({ run }: { run: GameState }) {
-  const { act, interact, setPanel, walkTo, log, notice } = useGame();
+function Stats({ run }: { run: GameState }) {
   const cost = stepCost(contextOf(run));
+  return (
+    <section className="panel stats" aria-label="四要素">
+      {STATS.map((k) => (
+        <div key={k} className={`stat ${k}${run.stats[k] < BALANCE.warnBelow ? " low" : ""}`}>
+          <StatIcon stat={k} />
+          <span>{STAT_NAMES[k]}</span>
+          <div className="track">
+            <i style={{ width: `${run.stats[k]}%` }} />
+          </div>
+          <b data-stat={k}>{Math.ceil(run.stats[k])}</b>
+          <small>-{cost[k].toFixed(1)}</small>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Temp({ run }: { run: GameState }) {
   const temp = Math.round(feltTemp(run));
   const mood = temp < BALANCE.coldBelow ? "cold" : temp > BALANCE.hotAbove ? "hot" : "mild";
+  return (
+    <span className={mood}>
+      {temp}°C {{ cold: "寒冷", hot: "炎热", mild: "舒适" }[mood]}
+    </span>
+  );
+}
+
+const Light = ({ run }: { run: GameState }) => (
+  <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${run.lampFuel + run.bag.oil * BALANCE.oilSteps}` : isLit(run) ? "篝火照明" : "没有光"}</span>
+);
+
+function Tip() {
+  const { tip, dismissTip } = useGame();
+  if (!tip) return null;
+  return (
+    <aside className="tip" aria-live="polite">
+      <p>{tip.text}</p>
+      <div>
+        <button onClick={() => dismissTip(false)}>知道了</button>
+        <button className="ghost" onClick={() => dismissTip(true)}>
+          跳过引导
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function Log({ size }: { size: number }) {
+  const { log, notice } = useGame();
+  return (
+    <div className="log" aria-live="polite">
+      {notice && <p className="bad">{notice}</p>}
+      {log.slice(-size).map((m) => (
+        <p key={m.id} className={m.tone}>
+          {m.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function WideHud({ run }: { run: GameState }) {
+  const { act, interact, setPanel, walkTo, tip } = useGame();
   const prompt = promptText(run);
   const hint = dangerHint(run);
-  const oil = run.lampFuel + run.bag.oil * BALANCE.oilSteps;
   return (
-    // 按下时不夺走焦点，否则之后的空格和回车会重复触发按钮。
-    <div className="hud" onMouseDown={(e) => e.preventDefault()}>
-      <section className="panel stats" aria-label="四要素">
-        {STATS.map((k) => (
-          <div key={k} className={`stat ${k}${run.stats[k] < BALANCE.warnBelow ? " low" : ""}`}>
-            <StatIcon stat={k} />
-            <span>{STAT_NAMES[k]}</span>
-            <div className="track">
-              <i style={{ width: `${run.stats[k]}%` }} />
-            </div>
-            <b data-stat={k}>{Math.ceil(run.stats[k])}</b>
-            <small>-{cost[k].toFixed(1)}</small>
-          </div>
-        ))}
-      </section>
-
+    <>
+      <Stats run={run} />
       <section className="panel info">
         <div className="line">
           <b>
             {CAVES[run.cave].name} {run.layer}/{LAYERS} 层
           </b>
-          <span className={mood}>
-            {temp}°C {{ cold: "寒冷", hot: "炎热", mild: "舒适" }[mood]}
-          </span>
+          <Temp run={run} />
         </div>
         <MiniMap run={run} onPick={walkTo} />
         <div className="line">
-          <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${oil}` : isLit(run) ? "篝火照明" : "没有光"}</span>
+          <Light run={run} />
           <span>距休息 {run.sinceRest} 步</span>
         </div>
       </section>
 
-      <div className="log" aria-live="polite">
-        {notice && <p className="bad">{notice}</p>}
-        {log.map((m) => (
-          <p key={m.id} className={m.tone}>
-            {m.text}
-          </p>
-        ))}
+      <div className="say">
+        <Tip />
+        <Log size={tip ? 2 : 4} />
       </div>
 
       <div className="bottom">
@@ -105,7 +152,7 @@ export function Hud({ run }: { run: GameState }) {
           </button>
         )}
         <nav className="panel quick" aria-label="快捷栏">
-          {QUICK.map(({ key, item, label }) => (
+          {[...QUICK, ...EXTRA.filter(({ item }) => run.bag[item])].map(({ key, item, label }) => (
             <button key={key} title={`${label}：${ITEMS[item].desc}`} disabled={!run.bag[item]} onClick={() => act({ type: "use", item })}>
               <kbd>{key}</kbd>
               <ItemIcon item={item} />
@@ -117,7 +164,7 @@ export function Hud({ run }: { run: GameState }) {
             <ItemIcon item="lamp" />
             <b>{lampLit(run) ? "开" : "关"}</b>
           </button>
-          <button title="举火吓退附近的野兽，耗 40 步灯油" disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
+          <button title={`举火吓退附近的野兽，耗 ${BEAST.flareOil} 步灯油`} disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
             <kbd>F</kbd>
             <b>举火</b>
           </button>
@@ -141,6 +188,74 @@ export function Hud({ run }: { run: GameState }) {
           </button>
         </nav>
       </div>
+    </>
+  );
+}
+
+/** 触屏和窄屏：地图单独占一块，按钮排在拇指够得着的下方。 */
+function CompactHud({ run }: { run: GameState }) {
+  const { act, interact, setPanel, walkTo, tip } = useGame();
+  const prompt = promptText(run);
+  const hint = dangerHint(run);
+  // 刚进洞就站在洞口，别把“离开”做得太显眼。
+  const quiet = interactionAt(run)?.type === "exit" && !run.bag.relic;
+  return (
+    <>
+      <Stats run={run} />
+      <section className="panel map">
+        <MiniMap run={run} onPick={walkTo} />
+        <b>
+          {CAVES[run.cave].name} {run.layer}/{LAYERS} 层
+        </b>
+      </section>
+      <p className="line info">
+        <Temp run={run} />
+        <Light run={run} />
+        <span>距休息 {run.sinceRest} 步</span>
+      </p>
+
+      <div className="say">
+        {hint && (
+          <p className={hint.urgent ? "hint urgent" : "hint"} role="status">
+            {hint.text}
+          </p>
+        )}
+        {tip && !hint ? <Tip /> : <Log size={hint ? 1 : 3} />}
+      </div>
+
+      <MovePad />
+      <nav className="acts" aria-label="操作">
+        <button className={quiet ? "prompt quiet" : "prompt"} disabled={!prompt} onClick={interact}>
+          {prompt ?? "脚下没有东西"}
+        </button>
+        {QUICK.map(({ item, label }) => (
+          <button key={item} aria-label={`${label}，还有 ${run.bag[item]} 份`} disabled={!run.bag[item]} onClick={() => act({ type: "use", item })}>
+            <ItemIcon item={item} />
+            {ITEMS[item].name}
+            <b>{run.bag[item]}</b>
+          </button>
+        ))}
+        <button disabled={!run.bag.lamp} aria-pressed={lampLit(run)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
+          油灯{lampLit(run) ? "开" : "关"}
+        </button>
+        <button disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
+          举火
+        </button>
+        <button onClick={() => act({ type: "wait" })}>等一下</button>
+        <button onClick={() => setPanel("camp")}>扎营</button>
+        <button onClick={() => setPanel("bag")}>背包</button>
+        <button onClick={() => setPanel("menu")}>菜单</button>
+      </nav>
+    </>
+  );
+}
+
+export function Hud({ run }: { run: GameState }) {
+  const layout = useLayout((s) => s.layout);
+  return (
+    // 按下时不夺走焦点，否则之后的空格和回车会重复触发按钮。
+    <div className="hud" onMouseDown={(e) => e.preventDefault()}>
+      {layout === "wide" ? <WideHud run={run} /> : <CompactHud run={run} />}
     </div>
   );
 }

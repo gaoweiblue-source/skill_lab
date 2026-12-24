@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { bagCells, bagScore, bagSlots, bagWeight } from "../core/bag";
-import { campDelta, canBurn, canCamp, canPitch, USABLE } from "../core/game";
+import { campDelta, canBurn, canCamp, canPitch, canUnroll } from "../core/game";
+import { USABLE } from "../core/use";
 import { beastTooClose } from "../core/dangers";
 import { canAfford, optionsLeft, siteHere } from "../core/sites";
 import { STATS, type GameState } from "../core/types";
@@ -8,6 +9,11 @@ import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { ITEMS, LOOT_IDS, type ItemId } from "../data/items";
 import { SITES } from "../data/sites";
+import { formatSeed } from "../core/seed";
+import { Codex } from "./Codex";
+import { EmberBar, UnlockBanner } from "./Embers";
+import { press } from "./layout";
+import { copyText } from "./seed";
 import { HelpText } from "./HelpText";
 import { CAUSE_TEXT, effectText, STAT_NAMES } from "./messages";
 import { BagGrid, Dialog, ItemIcon, Meter, StatIcon } from "./parts";
@@ -19,7 +25,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
   const [picked, setPicked] = useState<ItemId | null>(null);
   const item = picked && run.bag[picked] > 0 ? picked : null;
   const mate = item && bagCells(run.bag).find((c) => c.items.includes(item) && c.items.some((i) => i !== item))?.items.find((i) => i !== item);
-  const uses = item === "tent" ? run.tentUses : item === "tinder" ? run.tinderUses : null;
+  const uses = item === "tent" ? run.tentUses : item === "bedroll" ? run.bedrollUses : item === "tinder" ? run.tinderUses : null;
   return (
     <Dialog title="背包" onClose={close}>
       <BagGrid bag={run.bag} selected={item} onSelect={setPicked} />
@@ -62,7 +68,8 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
   const act = useGame((s) => s.act);
   const [tent, setTent] = useState(canPitch(run));
   const [fire, setFire] = useState(canBurn(run));
-  const delta = campDelta(run, { tent, fire });
+  const [bedroll, setBedroll] = useState(!canPitch(run) && canUnroll(run));
+  const delta = campDelta(run, { tent, fire, bedroll });
   const after = (k: (typeof STATS)[number]) => Math.min(BALANCE.statMax, run.stats[k] + delta[k]);
   const deadly = STATS.some((k) => after(k) <= 0);
   const chased = beastTooClose(run);
@@ -70,9 +77,14 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
   return (
     <Dialog title="扎营" onClose={close}>
       <div className="row choices">
-        <button aria-pressed={tent} className={tent ? "on" : ""} disabled={!canPitch(run)} onClick={() => setTent(!tent)}>
+        <button aria-pressed={tent} className={tent ? "on" : ""} disabled={!canPitch(run)} onClick={() => (setTent(!tent), setBedroll(false))}>
           <ItemIcon item="tent" /> 帐篷（{canPitch(run) ? `剩 ${run.tentUses} 次` : "没有"}）
         </button>
+        {run.bag.bedroll > 0 && (
+          <button aria-pressed={bedroll} className={bedroll ? "on" : ""} disabled={!canUnroll(run)} onClick={() => (setBedroll(!bedroll), setTent(false))}>
+            <ItemIcon item="bedroll" /> 睡袋（剩 {run.bedrollUses} 次）
+          </button>
+        )}
         <button aria-pressed={fire} className={fire ? "on" : ""} disabled={!canBurn(run)} onClick={() => setFire(!fire)}>
           <ItemIcon item="wood" /> 篝火（{canBurn(run) ? `柴 ${run.bag.wood} 捆` : "没有"}）
         </button>
@@ -89,7 +101,7 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
         ))}
       </ul>
       <p className={spot && !deadly ? "dim" : "bad"}>
-        {chased ? "野兽正在追你，没法休息。先甩掉它，或按 F 举火吓退。" : !spot ? "这里不能扎营，换一块空地。" : deadly ? "这样休息会要了你的命。" : "休息后，走路消耗的力量也会恢复到最低。"}
+        {chased ? `野兽正在追你，没法休息。先甩掉它，或${press("F", "举火")}吓退。` : !spot ? "这里不能扎营，换一块空地。" : deadly ? "这样休息会要了你的命。" : "休息后，走路消耗的力量也会恢复到最低。"}
       </p>
       <div className="row end">
         <button onClick={close}>算了</button>
@@ -98,7 +110,7 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
           autoFocus
           disabled={!spot}
           onClick={() => {
-            act({ type: "camp", tent, fire });
+            act({ type: "camp", tent, fire, bedroll });
             close();
           }}
         >
@@ -184,6 +196,7 @@ function MenuPanel({ close }: { close: () => void }) {
           继续
         </button>
         <button onClick={() => setPanel("help")}>怎么玩</button>
+        <button onClick={() => setPanel("codex")}>图鉴</button>
         <button onClick={() => setPanel("sound")}>声音</button>
         <button onClick={toTitle}>回到标题</button>
       </div>
@@ -191,14 +204,31 @@ function MenuPanel({ close }: { close: () => void }) {
   );
 }
 
+/** 种子可以一键复制；复制不了就选中，让玩家自己复制。 */
+function SeedCode({ code }: { code: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  const copy = async () => setState((await copyText(code, field.current!)) ? "copied" : "manual");
+  return (
+    <>
+      <div className="seed">
+        <input ref={field} readOnly type="text" value={code} aria-label="种子" onFocus={(e) => e.target.select()} />
+        <button onClick={copy}>{state === "copied" ? "已复制" : "复制"}</button>
+      </div>
+      {state === "manual" && <small className="bad">浏览器不让自动复制。文字已选中，请手动复制。</small>}
+    </>
+  );
+}
+
 function EndPanel({ run }: { run: GameState }) {
-  const { toPrep, toTitle, profile } = useGame();
+  const { toPrep, toTitle, profile, progress, reward } = useGame();
+  const seed = formatSeed(run.cave, run.seed);
   const escaped = run.status === "escaped";
   const relic = escaped && run.bag.relic > 0;
   const score = escaped ? bagScore(run.bag) : 0;
   return (
     <div className="shade end-shade">
-      <section className={`panel dialog ${escaped ? "won" : "lost"}`} role="dialog" aria-label="结算">
+      <section className={`panel dialog ending ${escaped ? "won" : "lost"}`} role="dialog" aria-label="结算">
         <h1>{relic ? "带回遗物" : escaped ? "平安撤退" : "探险失败"}</h1>
         {escaped ? (
           <p>{relic ? "你带着遗物走出洞口，重新见到阳光。" : "这次没拿到遗物，但人还在，下次再来。"}</p>
@@ -229,11 +259,23 @@ function EndPanel({ run }: { run: GameState }) {
           <dt>剩余</dt>
           <dd>{STATS.map((k) => `${STAT_NAMES[k]} ${Math.ceil(run.stats[k])}`).join("　")}</dd>
           <dt>种子</dt>
-          <dd>{run.seed}</dd>
+          <dd>
+            <SeedCode code={seed} />
+          </dd>
         </dl>
+        {reward && (
+          <div className="reward">
+            <p>{reward.gains.length ? `带回余火：${reward.gains.map((g) => `${g.label} +${g.count}`).join("，")}` : "走得太近，这次没带回余火。"}</p>
+            <EmberBar progress={progress} />
+            {reward.unlocks.map((u) => (
+              <UnlockBanner key={u.at} unlock={u} />
+            ))}
+          </div>
+        )}
         <div className="row end">
           <button onClick={toTitle}>回到标题</button>
-          <button className="primary" autoFocus onClick={toPrep}>
+          <button onClick={() => toPrep(seed)}>同图再来</button>
+          <button className="primary" autoFocus onClick={() => toPrep()}>
             再来一局
           </button>
         </div>
@@ -258,6 +300,8 @@ export function Panels({ run }: { run: GameState }) {
       return <LeavePanel close={close} />;
     case "menu":
       return <MenuPanel close={close} />;
+    case "codex":
+      return <Codex onClose={close} />;
     case "sound":
       return <SoundPanel onClose={close} />;
     case "help":

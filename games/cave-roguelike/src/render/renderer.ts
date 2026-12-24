@@ -5,8 +5,8 @@ import { Scene } from "./scene";
 
 export { STEP_MS } from "./scene";
 
-const VIEW_W = 320;
-const VIEW_H = 180;
+/** 至少要看到这么大一块，逻辑像素。竖屏只保证看全灯光照到的范围。 */
+const VIEW = { wide: [320, 180], tall: [176, 128] } as const;
 
 export interface Painter {
   still: boolean;
@@ -26,6 +26,7 @@ export class Screen {
   /** 一个逻辑像素占几个 CSS 像素。 */
   private scale = 1;
   private raf = 0;
+  private readonly watcher = new ResizeObserver(() => this.resize());
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -38,21 +39,25 @@ export class Screen {
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
+    this.watcher.observe(canvas.parentElement!);
     window.addEventListener("resize", this.resize);
   }
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    this.watcher.disconnect();
     window.removeEventListener("resize", this.resize);
   }
 
-  /** 整数倍放大：画布铺满窗口，多出来的边缘就多显示几格。 */
+  /** 整数倍放大：画布铺满所在的区域，多出来的边缘就多显示几格。 */
   private readonly resize = (): void => {
     const { canvas } = this;
     const ratio = window.devicePixelRatio || 1;
-    const w = Math.round(window.innerWidth * ratio);
-    const h = Math.round(window.innerHeight * ratio);
-    const zoom = Math.max(1, Math.floor(Math.min(w / VIEW_W, h / VIEW_H)));
+    const { clientWidth, clientHeight } = canvas.parentElement!;
+    const w = Math.max(1, Math.round(clientWidth * ratio));
+    const h = Math.max(1, Math.round(clientHeight * ratio));
+    const [viewW, viewH] = window.innerWidth < window.innerHeight ? VIEW.tall : VIEW.wide;
+    const zoom = Math.max(1, Math.floor(Math.min(w / viewW, h / viewH)));
     this.scale = zoom / ratio;
     canvas.width = Math.ceil(w / zoom);
     canvas.height = Math.ceil(h / zoom);
@@ -67,7 +72,8 @@ export class Screen {
   };
 
   toLogical(clientX: number, clientY: number): [x: number, y: number, w: number, h: number] {
-    return [clientX / this.scale, clientY / this.scale, this.frame.w, this.frame.h];
+    const box = this.canvas.getBoundingClientRect();
+    return [(clientX - box.left) / this.scale, (clientY - box.top) / this.scale, this.frame.w, this.frame.h];
   }
 
   private draw(now: number): void {

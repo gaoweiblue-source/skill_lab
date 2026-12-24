@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
-import { entersHazard } from "../core/dangers";
-import { at, xOf, yOf } from "../core/grid";
 import { STATS } from "../core/types";
 import { BALANCE } from "../data/balance";
-import { Renderer, STEP_MS } from "../render/renderer";
+import { Renderer } from "../render/renderer";
+import { stride } from "./controls";
 import { Hud } from "./Hud";
 import { Panels } from "./Panels";
 import { useGame, type Panel } from "./store";
@@ -19,11 +18,10 @@ const MOVES: Record<string, [number, number]> = {
   KeyD: [1, 0],
 };
 
-const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", Escape: "menu" };
+const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", KeyJ: "codex", Escape: "menu" };
 
 function useKeyboard() {
   useEffect(() => {
-    let lastMove = 0;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const { panel, setPanel, act, interact, run, away } = useGame.getState();
@@ -38,12 +36,7 @@ function useKeyboard() {
       const move = MOVES[e.code];
       if (move) {
         e.preventDefault();
-        // 按住不放时按动画速度走，不受系统键盘重复速度影响。
-        if (e.repeat && e.timeStamp - lastMove < STEP_MS) return;
-        // 按住不放走到危险边上会停住，重新按一下才踩进去。
-        if (e.repeat && entersHazard(run, at(xOf(run.pos) + move[0], yOf(run.pos) + move[1]))) return;
-        lastMove = e.timeStamp;
-        act({ type: "move", dx: move[0], dy: move[1] });
+        stride(move[0], move[1], e.repeat);
         return;
       }
       if (e.repeat) return;
@@ -57,6 +50,8 @@ function useKeyboard() {
       } else if (e.code === "Digit1") act({ type: "use", item: "ration" });
       else if (e.code === "Digit2") act({ type: "use", item: "water" });
       else if (e.code === "Digit3") act({ type: "use", item: "herb" });
+      else if (e.code === "Digit4") act({ type: "use", item: "tea" });
+      else if (e.code === "Digit5") act({ type: "use", item: "jerky" });
       else if (e.code === "KeyF") act({ type: "flare" });
       else if (e.code === "KeyQ") act({ type: "wait" });
       else if (e.code === "KeyL") act({ type: "toggleLamp" });
@@ -94,21 +89,23 @@ export function GameScreen() {
   if (!run) return null;
   return (
     <main className={`game${STATS.some((k) => run.stats[k] < BALANCE.warnBelow) ? " faint" : ""}`}>
-      <canvas
-        ref={canvas}
-        className="world"
-        aria-label="洞窟"
-        onClick={(e) => {
-          const target = renderer.current?.cellAt(e.clientX, e.clientY);
-          if (target != null) walkTo(target);
-        }}
-      />
-      {run.camps > 0 && <div key={run.camps} className="sleep" />}
-      {hit && (
-        <div key={hit.id} className="hit">
-          <b>{hit.text}</b>
-        </div>
-      )}
+      <div className="view">
+        <canvas
+          ref={canvas}
+          className="world"
+          aria-label="洞窟"
+          onClick={(e) => {
+            const target = renderer.current?.cellAt(e.clientX, e.clientY);
+            if (target != null) walkTo(target);
+          }}
+        />
+        {run.camps > 0 && <div key={run.camps} className="sleep" />}
+        {hit && (
+          <div key={hit.id} className="hit">
+            <b>{hit.text}</b>
+          </div>
+        )}
+      </div>
       <Hud run={run} />
       <Panels run={run} />
     </main>

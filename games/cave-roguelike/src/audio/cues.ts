@@ -11,7 +11,7 @@ import type { AmbienceId, SoundId } from "./sounds";
 
 const STEPS: Record<CaveId, SoundId> = { limestone: "stepLimestone", ice: "stepIce", hot: "stepHot" };
 const HURTS: Record<HazardKind | BeastKind, SoundId> = { rockfall: "rockfall", thinIce: "iceBreak", vent: "steam", crawler: "bite", bats: "bats" };
-const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", water: "drink", herb: "herb" };
+const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb" };
 /** 听得见喷口和野兽的距离，格。 */
 const EARSHOT = 7;
 

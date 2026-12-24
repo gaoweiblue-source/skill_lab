@@ -1,6 +1,6 @@
 import { bagWeight, fits, withItem } from "../src/core/bag";
 import { beastTooClose, canFlare, hazardAt, ventPhase, walkCost } from "../src/core/dangers";
-import { canBurn, canCamp, canPitch, floorOf, interactionAt, newGame, oilLeft, step } from "../src/core/game";
+import { canBurn, canCamp, canPitch, canUnroll, floorOf, interactionAt, newGame, oilLeft, step } from "../src/core/game";
 import { DIRS, distance, flood, inMap, at, pathTo, route, xOf, yOf, type Flood } from "../src/core/grid";
 import { canAfford, optionsLeft } from "../src/core/sites";
 import type { Action, GameState, Site } from "../src/core/types";
@@ -21,7 +21,7 @@ export interface BotOptions {
 const MAX_TURNS = 5000;
 const DETOUR = 10;
 /** 装不下遗物时按这个顺序丢东西。 */
-const MAKE_ROOM: ItemId[] = ["emptyBag", "coin", "crystal", "pearl", "fossil", "opal", "wood", "water", "oil", "ration", "herb", "tent"];
+const MAKE_ROOM: ItemId[] = ["emptyBag", "coin", "crystal", "pearl", "fossil", "opal", "wood", "water", "oil", "ration", "jerky", "tea", "herb", "bedroll", "tent"];
 
 /** 沿路走一步；前面是喷口就等到能一口气穿过去再走。 */
 const walk = (s: GameState, search: Flood, target: number, careless = false): Action => {
@@ -59,15 +59,19 @@ function wish(s: GameState, site: Site, opts: BotOptions): SiteOptionId | undefi
 export function decide(s: GameState, opts: BotOptions = {}): Action {
   const floor = floorOf(s);
   const { stats, bag } = s;
+  if (stats.food <= 55 && bag.jerky > 0 && stats.water > 35) return { type: "use", item: "jerky" };
   if (stats.food <= 65 && bag.ration > 0) return { type: "use", item: "ration" };
   if (stats.water <= 60 && bag.water > 0) return { type: "use", item: "water" };
+
+  if (stats.spirit <= 50 && bag.tea > 0 && stats.water > 40) return { type: "use", item: "tea" };
 
   const chased = floor.beasts.some((b) => b.mood === "alert" && distance(b.pos, s.pos) <= 2);
   if (!opts.careless && chased && canFlare(s) && oilLeft(s) > 100) return { type: "flare" };
 
-  const comfy = canPitch(s) || canBurn(s);
+  const bedroll = !canPitch(s) && canUnroll(s);
+  const comfy = canPitch(s) || bedroll || canBurn(s);
   if (!opts.neverCamp && canCamp(s) && !beastTooClose(s) && s.sinceRest > 30 && stats.food > 20 && stats.water > 20) {
-    if (stats.strength <= 40 || (stats.spirit <= 40 && comfy)) return { type: "camp", tent: canPitch(s), fire: canBurn(s) };
+    if (stats.strength <= 40 || (stats.spirit <= 40 && comfy)) return { type: "camp", tent: canPitch(s), bedroll, fire: canBurn(s) };
   }
   if (stats.strength <= 30 && bag.herb > 0) return { type: "use", item: "herb" };
 
