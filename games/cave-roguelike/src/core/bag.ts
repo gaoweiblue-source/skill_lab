@@ -1,5 +1,5 @@
 import { BALANCE } from "../data/balance";
-import { ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
+import { ALL_ITEM_IDS as ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 
 const round = (n: number): number => Math.round(n * 10) / 10;
 

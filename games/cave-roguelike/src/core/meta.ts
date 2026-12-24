@@ -1,5 +1,5 @@
 import type { CaveId } from "../data/caves";
-import { CODEX, type CodexId } from "../data/codex";
+import { CODEX, isListed, type CodexId } from "../data/codex";
 import { ITEMS, type ItemId } from "../data/items";
 import { MIN_STEPS, UNLOCKS, type Unlock } from "../data/unlocks";
 import type { GameState } from "./types";
@@ -46,7 +46,7 @@ export const newUnlocks = (before: Progress, after: Progress): Unlock[] => UNLOC
 export function observed(run: GameState): CodexId[] {
   const seen = new Set<CodexId>();
   for (const floor of run.floors) {
-    for (const p of floor.piles) if (floor.seen[p.pos] && p.item !== "emptyBag") seen.add(p.item);
+    for (const p of floor.piles) if (floor.seen[p.pos] && isListed(p.item)) seen.add(p.item);
     for (const h of floor.hazards) if (h.cells.some((c) => floor.seen[c])) seen.add(h.kind);
     for (const b of floor.beasts) if (b.spotted) seen.add(b.kind);
     for (const s of floor.sites) if (floor.seen[s.pos]) seen.add(s.kind);

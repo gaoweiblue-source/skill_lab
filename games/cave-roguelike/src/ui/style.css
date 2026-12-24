@@ -285,6 +285,10 @@ input::placeholder {
   flex-direction: column;
   gap: calc(4 * var(--u));
 }
+[data-layout="wide"] .col-cave {
+  overflow-y: auto;
+  scrollbar-color: var(--line) var(--ink);
+}
 .col-cave {
   width: calc(152 * var(--u));
 }
@@ -300,6 +304,10 @@ input::placeholder {
 }
 .cave:disabled {
   opacity: 0.75;
+}
+.cave b,
+.cave span {
+  white-space: nowrap;
 }
 .cave.ice b {
   color: var(--cold);
@@ -847,6 +855,195 @@ em {
   min-height: calc(50 * var(--u));
 }
 
+/* 故事：对话、火塘、属性、拼合台 */
+.talk-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(6 * var(--u)) calc(4 * var(--u)) max(calc(6 * var(--u)), env(safe-area-inset-bottom));
+  cursor: pointer;
+}
+.talk {
+  width: min(calc(400 * var(--u)), 100%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(4 * var(--u)) calc(8 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+}
+.talk img {
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  background: var(--ink);
+}
+.talk .words {
+  grid-column: 2;
+  /* 名字加三行字，翻页时框不跳。 */
+  min-height: calc(66 * var(--u));
+}
+.talk .words:first-child {
+  grid-column: 1 / -1;
+}
+.talk .words b,
+.hub blockquote b {
+  color: var(--amber);
+}
+.talk .row {
+  grid-column: 1 / -1;
+  align-items: center;
+}
+[hidden] {
+  display: none !important;
+}
+.hub .cover h1 {
+  font-size: calc(36 * var(--u));
+}
+.hub blockquote {
+  background: var(--panel);
+  padding: calc(3 * var(--u)) calc(6 * var(--u));
+}
+.hub .row.split button {
+  padding-left: calc(2 * var(--u));
+  padding-right: calc(2 * var(--u));
+  white-space: nowrap;
+}
+.dialog h3 {
+  font: inherit;
+  color: var(--dim);
+}
+.attrs {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.attrs li {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.attrs li > div {
+  flex: 1;
+}
+.attrs small {
+  display: block;
+}
+.attrs output {
+  width: calc(12 * var(--u));
+  text-align: center;
+}
+.attrs button {
+  width: max(calc(18 * var(--u)), calc(var(--tap) * 0.8));
+  padding: 0;
+}
+.pips {
+  display: inline-flex;
+  gap: calc(2 * var(--u));
+  margin-left: calc(6 * var(--u));
+}
+.pips i {
+  width: calc(8 * var(--u));
+  height: calc(6 * var(--u));
+  background: var(--ink);
+}
+.pips i.on {
+  background: var(--amber);
+}
+.craft {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: calc(10 * var(--u));
+}
+.craft section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+.bench {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.bench .primary {
+  flex: 1;
+  align-self: stretch;
+  white-space: nowrap;
+}
+.cell.big {
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  flex: none;
+}
+.craft-note {
+  min-height: calc(66 * var(--u));
+}
+.craft-note .icon {
+  vertical-align: middle;
+}
+.goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(calc(26 * var(--u)), calc(var(--tap) * 0.8)), 1fr));
+  gap: calc(2 * var(--u));
+}
+.goods .cell {
+  position: relative;
+  height: max(calc(26 * var(--u)), calc(var(--tap) * 0.8));
+}
+.goods .cell.on {
+  background: #5c4638;
+}
+.goods .cell b {
+  position: absolute;
+  right: var(--u);
+  bottom: 0;
+  line-height: 1;
+}
+.recipes {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+}
+.recipes li {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.recipes li > div {
+  flex: 1;
+  line-height: 1.12;
+}
+.recipes small {
+  display: block;
+  color: var(--dim);
+}
+.journal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10 * var(--u));
+}
+.quote {
+  background: var(--ink);
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+}
+.quote p + p {
+  margin-top: calc(3 * var(--u));
+}
+.spot {
+  display: flex;
+  gap: calc(8 * var(--u));
+  min-height: calc(66 * var(--u));
+}
+.spot img {
+  flex: none;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+}
+.spot p {
+  flex: 1;
+}
+
 /* 触屏和窄屏 */
 :root:not([data-layout="wide"]) button {
   min-height: var(--tap);
@@ -1114,7 +1311,11 @@ em {
 :root:not([data-layout="wide"]) .store {
   overflow: visible;
 }
+:root:not([data-layout="wide"]) .store li > div {
+  white-space: normal;
+}
 :root:not([data-layout="wide"]) .store button {
+  flex: none;
   width: var(--tap);
 }
 :root:not([data-layout="wide"]) .col-bag .bag-grid {
@@ -1142,4 +1343,7 @@ em {
 }
 [data-layout="portrait"] .ending .row.end button {
   flex: 1;
+}
+[data-layout="portrait"] .craft {
+  grid-template-columns: 1fr;
 }

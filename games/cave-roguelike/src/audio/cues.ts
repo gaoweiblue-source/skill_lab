@@ -1,17 +1,18 @@
 import { ventPhase } from "../core/dangers";
-import { beastVisible, floorOf } from "../core/game";
+import { beastVisible, caveOf, floorOf } from "../core/game";
 import { distance } from "../core/grid";
 import type { GameEvent, GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { VENT_ERUPTS, VENT_WARNING, type BeastKind, type HazardKind } from "../data/dangers";
 import { LOOT_IDS, type ItemId } from "../data/items";
+import { SPOTS } from "../data/story";
 import type { Cue } from "./engine";
 import type { AmbienceId, SoundId } from "./sounds";
 
 const STEPS: Record<CaveId, SoundId> = { limestone: "stepLimestone", ice: "stepIce", hot: "stepHot" };
 const HURTS: Record<HazardKind | BeastKind, SoundId> = { rockfall: "rockfall", thinIce: "iceBreak", vent: "steam", crawler: "bite", bats: "bats" };
-const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb" };
+const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb", salve: "herb", soup: "drink", stew: "eat" };
 /** 听得见喷口和野兽的距离，格。 */
 const EARSHOT = 7;
 
@@ -65,6 +66,14 @@ function soundOf(event: GameEvent): SoundId | null {
       return "died";
     case "escaped":
       return "escaped";
+    case "combined":
+      return "craft";
+    case "spotSeen":
+      return "found";
+    case "visited":
+      return SPOTS[event.id].gives ? "relic" : SPOTS[event.id].kind === "cliff" ? "hook" : event.learned ? "treasure" : "page";
+    case "recovered":
+      return "treasure";
     case "wornOut":
       return "denied";
     case "layer":
@@ -81,7 +90,7 @@ export function cuesOf(prev: GameState, next: GameState, events: readonly GameEv
   };
   const climbed = next.layer !== prev.layer;
   if (climbed) add(next.layer > prev.layer ? "descend" : "ascend");
-  else if (next.pos !== prev.pos) add(STEPS[next.cave], 0.8);
+  else if (next.pos !== prev.pos) add(STEPS[caveOf(next)], 0.8);
   for (const event of events) {
     const id = soundOf(event);
     const ending = event.type === "died" || event.type === "escaped";
@@ -115,5 +124,5 @@ export function cuesOf(prev: GameState, next: GameState, events: readonly GameEv
 export function ambienceOf(run: GameState): Partial<Record<AmbienceId, number>> {
   const near = Math.min(Infinity, ...floorOf(run).fires.map((f) => distance(f, run.pos)));
   const fire = Math.max(0, 1 - near / (BALANCE.fireRadius * 2 + 1));
-  return { [run.cave]: run.status === "exploring" ? 1 : 0.5, ...(fire > 0 ? { fire } : {}) };
+  return { [caveOf(run)]: run.status === "exploring" ? 1 : 0.5, ...(fire > 0 ? { fire } : {}) };
 }

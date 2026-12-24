@@ -40,10 +40,12 @@ export interface Hands {
   interact: () => Promise<void>;
   use: (item: ItemId) => Promise<void>;
   button: (name: "camp" | "bag" | "wait" | "flare") => Promise<void>;
+  /** 在洞里打开拼合台。 */
+  craft: () => Promise<void>;
 }
 
 const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
-const USE_KEYS: Partial<Record<ItemId, string>> = { ration: "1", water: "2", herb: "3", tea: "4", jerky: "5" };
+const USE_KEYS: Partial<Record<ItemId, string>> = { ration: "1", water: "2", herb: "3", tea: "4", jerky: "5", salve: "6", soup: "7", stew: "8" };
 const KEYS = { camp: "c", bag: "b", wait: "q", flare: "f" };
 
 export const keyboard = (page: Page): Hands => ({
@@ -52,6 +54,7 @@ export const keyboard = (page: Page): Hands => ({
   interact: () => page.keyboard.press("e"),
   use: (item) => page.keyboard.press(USE_KEYS[item]!),
   button: (name) => page.keyboard.press(KEYS[name]),
+  craft: () => page.keyboard.press("r"),
 });
 
 const PAD: Record<string, string> = { "0,-1": "向上走", "0,1": "向下走", "-1,0": "向左走", "1,0": "向右走" };
@@ -60,7 +63,7 @@ const TOUCH = { camp: "扎营", bag: "背包", wait: "等一下", flare: "举火
 
 export const touch = (page: Page): Hands => {
   const acts = page.getByRole("navigation", { name: "操作" });
-  const tap = (name: string) => acts.getByRole("button", { name }).tap();
+  const tap = (name: string) => acts.locator("button:not(.prompt)").and(page.getByRole("button", { name })).tap();
   return {
     press: (target) => target.tap(),
     move: (dx, dy) => page.getByRole("button", { name: PAD[`${dx},${dy}`] }).tap(),
@@ -73,6 +76,10 @@ export const touch = (page: Page): Hands => {
       await page.getByRole("button", { name: "关闭" }).tap();
     },
     button: (name) => tap(TOUCH[name]),
+    craft: async () => {
+      await tap("背包");
+      await page.getByRole("button", { name: "打开拼合台" }).tap();
+    },
   };
 };
 
@@ -131,11 +138,30 @@ export async function perform(page: Page, actions: Action[], { pause = 0, hands 
       case "flare":
         await hands.button("flare");
         break;
+      case "combine": {
+        const table = page.getByRole("dialog", { name: "拼合台" });
+        await hands.craft();
+        await press(table.getByRole("button", { name: `放上${ITEMS[action.a].name}` }));
+        await press(table.getByRole("button", { name: `放上${ITEMS[action.b].name}` }));
+        await press(table.getByRole("button", { name: /^(拼合|试着拼)$/ }));
+        await press(table.getByRole("button", { name: "关闭" }));
+        break;
+      }
+      case "visit":
+        await hands.interact();
+        await readSpot(page, press);
+        break;
       default:
         throw new Error(`脚本不支持 ${action.type}`);
     }
     if (pause) await page.waitForTimeout(pause);
   }
+}
+
+/** 翻完一处地点的文字，再做最后那一下。捡回掉的包不弹面板。 */
+async function readSpot(page: Page, press: Hands["press"]): Promise<void> {
+  const next = page.locator(".dialog:has(.spot) .primary");
+  while (await next.count()) await press(next);
 }
 
 /** 界面结算必须和核心代码算出的结局一致。 */

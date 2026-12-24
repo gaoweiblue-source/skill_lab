@@ -1,8 +1,8 @@
 import { BEAST_KINDS, HAZARD_KINDS, type BeastKind, type HazardKind } from "./dangers";
-import type { ItemId } from "./items";
+import { ITEM_IDS, type ItemId, type RogueItemId } from "./items";
 import { SITE_KINDS, type SiteKind } from "./sites";
 
-export type CodexId = Exclude<ItemId, "emptyBag"> | BeastKind | HazardKind | SiteKind;
+export type CodexId = Exclude<RogueItemId, "emptyBag"> | BeastKind | HazardKind | SiteKind;
 export type CodexSection = "gear" | "treasure" | "beast" | "hazard" | "site";
 
 export interface CodexEntry {
@@ -60,3 +60,4 @@ const sectionOf = (id: string): CodexSection =>
           : "gear";
 
 export const CODEX: readonly CodexEntry[] = (Object.keys(TEXT) as CodexId[]).map((id) => ({ id, section: sectionOf(id), text: TEXT[id][0], clue: TEXT[id][1] }));
+export const isListed = (id: ItemId): id is Exclude<RogueItemId, "emptyBag"> => id !== "emptyBag" && (ITEM_IDS as readonly ItemId[]).includes(id);

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { STATS } from "../core/types";
 import { BALANCE } from "../data/balance";
+import type { ItemId } from "../data/items";
 import { Renderer } from "../render/renderer";
 import { stride } from "./controls";
 import { Hud } from "./Hud";
@@ -19,6 +20,9 @@ const MOVES: Record<string, [number, number]> = {
 };
 
 const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", KeyJ: "codex", Escape: "menu" };
+const USE_KEYS: Record<string, ItemId> = { Digit1: "ration", Digit2: "water", Digit3: "herb", Digit4: "tea", Digit5: "jerky", Digit6: "salve", Digit7: "soup", Digit8: "stew" };
+
+const STORY_ONLY: readonly ItemId[] = ["salve", "soup", "stew"];
 
 function useKeyboard() {
   useEffect(() => {
@@ -27,7 +31,7 @@ function useKeyboard() {
       const { panel, setPanel, act, interact, run, away } = useGame.getState();
       if (run?.status !== "exploring" || away) return;
       if (panel) {
-        if (e.code === "Escape" || PANEL_KEYS[e.code] === panel) {
+        if (e.code === "Escape" || PANEL_KEYS[e.code] === panel || (panel === "craft" && e.code === "KeyR")) {
           e.preventDefault();
           setPanel(null);
         }
@@ -41,17 +45,14 @@ function useKeyboard() {
       }
       if (e.repeat) return;
       const nextPanel = PANEL_KEYS[e.code];
-      if (nextPanel) {
+      if (nextPanel && !(nextPanel === "codex" && run.story)) {
         e.preventDefault();
         setPanel(nextPanel);
       } else if (e.code === "KeyE" || e.code === "Space" || e.code === "Enter") {
         e.preventDefault();
         interact();
-      } else if (e.code === "Digit1") act({ type: "use", item: "ration" });
-      else if (e.code === "Digit2") act({ type: "use", item: "water" });
-      else if (e.code === "Digit3") act({ type: "use", item: "herb" });
-      else if (e.code === "Digit4") act({ type: "use", item: "tea" });
-      else if (e.code === "Digit5") act({ type: "use", item: "jerky" });
+      } else if (USE_KEYS[e.code] && (run.story || !STORY_ONLY.includes(USE_KEYS[e.code]))) act({ type: "use", item: USE_KEYS[e.code] });
+      else if (e.code === "KeyR" && run.story) setPanel("craft");
       else if (e.code === "KeyF") act({ type: "flare" });
       else if (e.code === "KeyQ") act({ type: "wait" });
       else if (e.code === "KeyL") act({ type: "toggleLamp" });

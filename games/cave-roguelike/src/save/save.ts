@@ -3,7 +3,7 @@ import { CELLS } from "../core/grid";
 import { STATS, type GameState } from "../core/types";
 import { CAVES, type CaveId } from "../data/caves";
 import { BEAST_KINDS, HAZARD_KINDS } from "../data/dangers";
-import { emptyBag, ITEM_IDS, ITEMS, STANDARD_PACK, type Bag } from "../data/items";
+import { ALL_ITEM_IDS, emptyBag, ITEM_IDS, ITEMS, STANDARD_PACK, STORY_ITEM_IDS, type Bag } from "../data/items";
 import { SITE_KINDS, SITES } from "../data/sites";
 
 const VERSION = 2;
@@ -38,15 +38,16 @@ export interface LoadedRun {
 
 const NEW_PROFILE: Profile = { runs: 0, escapes: 0, relics: 0, best: 0, lastRunId: null };
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
-const isCell = (v: unknown): v is number => isCount(v) && v < CELLS;
+export const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+export const isCell = (v: unknown): v is number => isCount(v) && v < CELLS;
 
-const oneOf = (list: readonly string[], v: unknown): boolean => typeof v === "string" && list.includes(v);
+export const oneOf = (list: readonly string[], v: unknown): boolean => typeof v === "string" && list.includes(v);
 const isList = (v: unknown, ok: (item: Record<string, unknown>) => boolean): boolean =>
   Array.isArray(v) && v.every((item) => isObject(item) && ok(item));
-const isItems = (v: unknown): boolean => isList(v, (l) => oneOf(ITEM_IDS, l.item) && isCount(l.count));
+/** 物品按全部种类检查；肉鸽的存档里本来就只会有自己的那些。 */
+const isItems = (v: unknown): boolean => isList(v, (l) => oneOf(ALL_ITEM_IDS, l.item) && isCount(l.count));
 
 function isFloor(v: unknown): boolean {
   return (
@@ -91,7 +92,7 @@ function isFloor(v: unknown): boolean {
   );
 }
 
-function isRun(v: unknown): v is GameState {
+export function isRun(v: unknown): v is GameState {
   if (!isObject(v) || !isObject(v.stats) || !isObject(v.bag) || !Array.isArray(v.floors)) return false;
   const { stats, bag, floors } = v;
   return (
@@ -128,7 +129,7 @@ function migrateRun(value: unknown): unknown {
 }
 
 /** 旧存档没有后来新增的物品，补成 0 件。 */
-const addNewItems = (value: unknown): unknown =>
+export const addNewItems = (value: unknown): unknown =>
   isObject(value) ? { bedrollUses: ITEMS.bedroll.durability, ...value, bag: { ...emptyBag(), ...(isObject(value.bag) ? value.bag : {}) } } : value;
 
 /** 存储里有没有任何旧记录。 */
@@ -141,6 +142,13 @@ function read(store: Store, key: string, migrate = (value: unknown): unknown => 
   if (!isObject(data) || (data.version !== VERSION && data.version !== 1)) throw new Error("存档版本不符");
   return data.version === 1 ? migrate(data.value) : data.value;
 }
+
+/** 肉鸽的存档里不写故事专用的物品，格式和以前完全一样，旧版也读得懂。 */
+const plainBag = (bag: Bag): Bag => {
+  const plain: Partial<Bag> = { ...bag };
+  for (const id of STORY_ITEM_IDS) delete plain[id];
+  return plain as Bag;
+};
 
 const write = (store: Store, key: string, value: unknown): void =>
   store.setItem(key, JSON.stringify({ version: VERSION, value }));
@@ -178,7 +186,7 @@ export function loadRun(store: Store): LoadedRun {
 /** 返回是否写入成功。 */
 export function saveRun(store: Store, run: GameState): boolean {
   try {
-    write(store, RUN_KEY, run);
+    write(store, RUN_KEY, { ...run, bag: plainBag(run.bag) });
     return true;
   } catch {
     return false;
@@ -212,7 +220,7 @@ export function loadPrep(store: Store): Prep {
     const value = read(store, PREP_KEY);
     if (!isObject(value) || !isObject(value.pack) || !oneOf(Object.keys(CAVES), value.cave)) return fallback;
     const pack = { ...emptyBag(), ...value.pack } as Bag;
-    const valid = Object.keys(pack).every((id) => oneOf(ITEM_IDS, id)) && Object.values(pack).every(isCount) && canPack(pack);
+    const valid = Object.keys(value.pack).every((id) => oneOf(ITEM_IDS, id)) && Object.values(pack).every(isCount) && canPack(pack);
     return { cave: value.cave as CaveId, pack: valid ? pack : STANDARD_PACK };
   } catch {
     return fallback;
@@ -221,24 +229,24 @@ export function loadPrep(store: Store): Prep {
 
 export function savePrep(store: Store, prep: Prep): void {
   try {
-    write(store, PREP_KEY, prep);
+    write(store, PREP_KEY, { ...prep, pack: plainBag(prep.pack) });
   } catch {
     // 记不住就下次重新选。
   }
 }
 
 /** 声明这份存档由哪个标签页在玩，其他标签页随即停手。 */
-export function claim(store: Store, tab: string): void {
+export function claim(store: Store, tab: string, key = OWNER_KEY): void {
   try {
-    store.setItem(OWNER_KEY, tab);
+    store.setItem(key, tab);
   } catch {
     // 存储不可用时各标签页本来就互不影响。
   }
 }
 
-export function owns(store: Store, tab: string): boolean {
+export function owns(store: Store, tab: string, key = OWNER_KEY): boolean {
   try {
-    const owner = store.getItem(OWNER_KEY);
+    const owner = store.getItem(key);
     return owner === null || owner === tab;
   } catch {
     return true;

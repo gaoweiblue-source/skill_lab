@@ -1,5 +1,6 @@
 import { distance, hasSight, inMap, MAP_W, xOf, yOf } from "../core/grid";
 import { floorOf, isLit, visibleCells } from "../core/game";
+import { rulesOf } from "../core/rules";
 import type { GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { dither } from "./noise";
@@ -13,6 +14,8 @@ const FIRE_REACH = (BALANCE.fireRadius + 1.2) * TILE;
 /** 每走一步算一次的照明范围；规则里看不看得见由核心代码决定，这里只管怎么画。 */
 export interface LightMap {
   lit: boolean;
+  /** 看得见多远，格。 */
+  sight: number;
   visible: ReadonlySet<number>;
   seen: readonly number[];
   /** 还有效的危险地形：灯光边缘至少画到第二档亮度，摸黑和走远以后也比周围亮，不会糊成一片。 */
@@ -30,7 +33,9 @@ export function lightMap(state: GameState): LightMap {
     return { x: xOf(fire) * TILE + 8, y: yOf(fire) * TILE + 9, cells };
   });
   const hazards = new Set(floor.hazards.filter((h) => !h.spent).flatMap((h) => h.cells));
-  return { lit: isLit(state), visible: new Set(visibleCells(state)), seen: floor.seen, hazards, fires };
+  const lit = isLit(state);
+  const { sightLit, sightDark } = rulesOf(state);
+  return { lit, sight: lit ? sightLit : sightDark, visible: new Set(visibleCells(state)), seen: floor.seen, hazards, fires };
 }
 
 export interface Flicker {
@@ -53,7 +58,7 @@ export function flickerAt(now: number): Flicker {
  */
 export function shade(frame: Frame, light: LightMap, cameraX: number, cameraY: number, heroX: number, heroY: number, flicker: Flicker): void {
   const lamp = light.lit ? LIGHT.lamp : LIGHT.night;
-  const reach = ((light.lit ? BALANCE.sightLit : BALANCE.sightDark) + 0.9) * TILE + (light.lit ? flicker.lamp : 0);
+  const reach = (light.sight + 0.9) * TILE + (light.lit ? flicker.lamp : 0);
   const fireReach = FIRE_REACH + flicker.fire;
   const cx = heroX + TILE / 2;
   const cy = heroY + TILE / 2;

@@ -21,12 +21,38 @@ export const ITEM_IDS = [
   "relic",
 ] as const;
 
-export type ItemId = (typeof ITEM_IDS)[number];
+export type RogueItemId = (typeof ITEM_IDS)[number];
+
+/** 只在故事模式里出现的东西。肉鸽模式的备包、掉落、图鉴和解锁都只看 ITEM_IDS。 */
+export const STORY_ITEM_IDS = [
+  "rope",
+  "iron",
+  "hide",
+  "glowcap",
+  "moss",
+  "wax",
+  "grapple",
+  "strap",
+  "rig",
+  "lens",
+  "glowBag",
+  "minerLamp",
+  "everLamp",
+  "waxBrick",
+  "salve",
+  "soup",
+  "stew",
+  "notebook",
+  "rubbing",
+] as const;
+
+export const ALL_ITEM_IDS = [...ITEM_IDS, ...STORY_ITEM_IDS] as const;
+export type ItemId = (typeof ALL_ITEM_IDS)[number];
 
 export interface ItemDef {
   name: string;
   weight: number;
-  /** 每一叠占的格子数。 */
+  /** 每一叠占的格子数；故事的目标物不占格，背包满了也拿得走。 */
   slots: number;
   stack: number;
   /** 出发时最多能带几件；0 表示只能在洞里得到。 */
@@ -58,14 +84,34 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pearl: { name: "冰珠", weight: 0.6, slots: 1, stack: 2, packMax: 0, score: 25, desc: "冰窟特产，带出洞口得 25 分" },
   opal: { name: "火欧泊", weight: 1, slots: 1, stack: 2, packMax: 0, score: 30, desc: "热泉特产，带出洞口得 30 分" },
   relic: { name: "遗物", weight: 3, slots: 1, stack: 1, packMax: 0, score: 60, desc: "此行的目标，带出洞口得 60 分" },
+
+  rope: { name: "麻绳", weight: 0.5, slots: 1, stack: 3, packMax: 0, desc: "素材。旧，但还结实" },
+  iron: { name: "铁片", weight: 0.6, slots: 1, stack: 3, packMax: 0, desc: "素材。边缘还很锋利" },
+  hide: { name: "兽皮", weight: 1, slots: 1, stack: 2, packMax: 0, desc: "素材。穴居兽蜕下来的" },
+  glowcap: { name: "荧光菇", weight: 0.2, slots: 1, stack: 4, packMax: 0, desc: "素材。摘下来还会亮很久" },
+  moss: { name: "干苔", weight: 0.2, slots: 1, stack: 4, packMax: 0, desc: "素材。一点就着" },
+  wax: { name: "地蜡", weight: 0.3, slots: 1, stack: 4, packMax: 0, desc: "素材。岩缝里渗出来的，能封能粘" },
+  grapple: { name: "钩绳", weight: 1.1, slots: 1, stack: 1, packMax: 0, desc: "能过断崖" },
+  strap: { name: "皮背带", weight: 1, slots: 1, stack: 1, packMax: 0, desc: "开始吃力的负重 +2.5 kg" },
+  rig: { name: "攀岩索具", weight: 1.8, slots: 1, stack: 1, packMax: 0, desc: "能过断崖，吃力负重 +2.5 kg，落石伤害减半" },
+  lens: { name: "聚光镜", weight: 0.8, slots: 1, stack: 1, packMax: 0, desc: "零件。装到灯上才有用" },
+  glowBag: { name: "荧光袋", weight: 0.4, slots: 1, stack: 1, packMax: 0, desc: "没油也看得见 3 格，摸黑没那么慌" },
+  minerLamp: { name: "矿灯", weight: 1.6, slots: 1, stack: 1, packMax: 0, desc: "一盏灯，能照 5 格" },
+  everLamp: { name: "长明灯", weight: 1.8, slots: 1, stack: 1, packMax: 0, desc: "照 5 格，灯油多用一倍，没油也有微光" },
+  waxBrick: { name: "苔蜡块", weight: 0.5, slots: 1, stack: 2, packMax: 0, desc: "当柴烧，力量+5 精神+12" },
+  salve: { name: "药膏", weight: 0.6, slots: 1, stack: 2, packMax: 0, desc: "力量 +28" },
+  soup: { name: "热菌汤", weight: 0.8, slots: 1, stack: 2, packMax: 0, desc: "食物 +30，精神 +10" },
+  stew: { name: "矿工炖锅", weight: 1, slots: 1, stack: 2, packMax: 0, desc: "食物 +35，力量 +15，精神 +10" },
+  notebook: { name: "老岑的手记", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  rubbing: { name: "石碑拓片", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
 };
 
 /** 能换分的战利品。 */
-export const LOOT_IDS = ITEM_IDS.filter((id) => ["crystal", "coin", "fossil", "pearl", "opal", "relic"].includes(id));
+export const LOOT_IDS: readonly ItemId[] = ITEM_IDS.filter((id) => ["crystal", "coin", "fossil", "pearl", "opal", "relic"].includes(id));
 
 export type Bag = Record<ItemId, number>;
 
-export const emptyBag = (): Bag => Object.fromEntries(ITEM_IDS.map((id) => [id, 0])) as Bag;
+export const emptyBag = (): Bag => Object.fromEntries(ALL_ITEM_IDS.map((id) => [id, 0])) as Bag;
 
 export const makeBag = (items: Partial<Bag>): Bag => ({ ...emptyBag(), ...items });
 

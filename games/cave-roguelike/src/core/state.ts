@@ -1,8 +1,10 @@
 import { BALANCE as B } from "../data/balance";
-import { CAVES } from "../data/caves";
+import { CAVES, type CaveId } from "../data/caves";
 import { BEAST } from "../data/dangers";
 import { bagWeight, gearWarmth, withItem } from "./bag";
+import { layerOf } from "./floors";
 import { at, distance, hasSight, inMap, xOf, yOf } from "./grid";
+import { hasLamp, rulesOf } from "./rules";
 import type { StepContext } from "./survival";
 import { STATS, type Beast, type Floor, type GameEvent, type GameState, type Stats } from "./types";
 
@@ -13,11 +15,15 @@ export const withFloor = (s: GameState, patch: Partial<Floor>): GameState => ({
   floors: s.floors.map((f, i) => (i === s.layer - 1 ? { ...f, ...patch } : f)),
 });
 
+/** 脚下这一层是哪种洞窟。 */
+export const caveOf = (s: GameState): CaveId => layerOf(s, s.layer).cave;
+
 /** 空地：不是出入口、水源、危险地形或事件点。扎营和放东西只能在空地上。 */
 export function isClear(floor: Floor, pos: number): boolean {
   return (
     floor.tiles[pos] === "." &&
     !floor.sites.some((site) => site.pos === pos) &&
+    !floor.spots?.some((spot) => spot.pos === pos) &&
     !floor.hazards.some((h) => !h.spent && h.cells.includes(pos))
   );
 }
@@ -27,9 +33,9 @@ export const canCamp = (s: GameState): boolean => isClear(floorOf(s), s.pos);
 export const nearFire = (floor: Floor, pos: number): boolean =>
   floor.fires.some((f) => distance(f, pos) <= B.fireRadius);
 
-export const oilLeft = (s: GameState): number => s.lampFuel + s.bag.oil * B.oilSteps;
+export const oilLeft = (s: GameState): number => s.lampFuel + s.bag.oil * rulesOf(s).oilSteps;
 
-export const lampLit = (s: GameState): boolean => s.lampOn && s.bag.lamp > 0 && oilLeft(s) > 0;
+export const lampLit = (s: GameState): boolean => s.lampOn && hasLamp(s.bag) && oilLeft(s) > 0;
 
 export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s), s.pos);
 
@@ -44,13 +50,15 @@ export const contextOf = (s: GameState): StepContext => ({
   sinceRest: s.sinceRest,
   lit: isLit(s),
   layer: s.layer,
-  gloom: CAVES[s.cave].gloom,
+  gloom: CAVES[caveOf(s)].gloom,
+  rules: rulesOf(s),
 });
 
 /** 当前能直接看见的格子。 */
 export function visibleCells(s: GameState): number[] {
   const { tiles } = floorOf(s);
-  const range = isLit(s) ? B.sightLit : B.sightDark;
+  const rules = rulesOf(s);
+  const range = isLit(s) ? rules.sightLit : rules.sightDark;
   const cells: number[] = [];
   for (let dy = -range; dy <= range; dy++) {
     for (let dx = -range; dx <= range; dx++) {
@@ -81,6 +89,7 @@ export function look(s: GameState, events: GameEvent[]): GameState {
       if (floor.tiles[p] === "~") events.push({ type: "found", what: "spring" });
       for (const pile of floor.piles) if (pile.pos === p) events.push({ type: "found", what: pile.item });
       for (const site of floor.sites) if (site.pos === p) events.push({ type: "found", what: site.kind });
+      for (const spot of floor.spots ?? []) if (spot.pos === p && !events.some((e) => e.type === "spotSeen")) events.push({ type: "spotSeen", id: spot.id });
       for (const h of floor.hazards) {
         if (!h.spent && h.cells.includes(p) && !h.cells.some((c) => seen[c])) events.push({ type: "hazardSeen", kind: h.kind });
       }
@@ -117,9 +126,10 @@ export function applyStats(s: GameState, delta: Partial<Stats>, events: GameEven
 export function burnOil(s: GameState, amount: number, events: GameEvent[]): GameState {
   if (!lampLit(s)) return s;
   let { lampFuel, bag } = s;
+  const { oilSteps } = rulesOf(s);
   while (lampFuel < amount && bag.oil > 0) {
     bag = withItem(bag, "oil", -1);
-    lampFuel += B.oilSteps;
+    lampFuel += oilSteps;
     events.push({ type: "oilAdded", left: bag.oil });
   }
   const next = { ...s, bag, lampFuel: Math.max(0, lampFuel - amount) };

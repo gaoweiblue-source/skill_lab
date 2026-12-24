@@ -14,6 +14,14 @@ export const StatIcon = ({ stat }: { stat: Stat }) => (
   <img className="icon" src={spriteUrl(STAT_ART[stat])} alt="" draggable={false} />
 );
 
+const RAW: Partial<Record<ItemId, string>> = {
+  crystal: "素材。透亮，磨平了能聚光",
+  coin: "素材。眼下还用不上，先收着",
+  fossil: "素材。很沉，眼下还用不上",
+};
+/** 换分的战利品在故事里是素材，说明不一样。 */
+export const describeItem = (item: ItemId, story = false): string => (story && RAW[item]) || ITEMS[item].desc;
+
 export function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
   const over = value > max;
   return (
@@ -29,7 +37,7 @@ export function Meter({ label, value, max, unit }: { label: string; value: numbe
   );
 }
 
-export function BagGrid({ bag, selected, onSelect }: { bag: Bag; selected?: ItemId | null; onSelect: (item: ItemId) => void }) {
+export function BagGrid({ bag, selected, onSelect, story }: { bag: Bag; story?: boolean; selected?: ItemId | null; onSelect: (item: ItemId) => void }) {
   const cells = bagCells(bag);
   const used = cells.reduce((sum, c) => sum + c.slots, 0);
   return (
@@ -42,7 +50,7 @@ export function BagGrid({ bag, selected, onSelect }: { bag: Bag; selected?: Item
           <button
             key={i}
             className={`cell${cell.slots > 1 ? " wide" : ""}${cell.items.includes(selected!) ? " on" : ""}`}
-            title={kinds.map((id) => `${ITEMS[id].name}：${ITEMS[id].desc}`).join("\n")}
+            title={kinds.map((id) => `${ITEMS[id].name}：${describeItem(id, story)}`).join("\n")}
             aria-label={kinds.map((id) => `${ITEMS[id].name} ×${cell.items.filter((i) => i === id).length}`).join("、")}
             onClick={() => onSelect(next)}
           >

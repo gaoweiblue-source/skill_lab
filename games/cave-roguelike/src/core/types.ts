@@ -1,7 +1,10 @@
 import type { CaveId } from "../data/caves";
 import type { BeastKind, HazardKind } from "../data/dangers";
 import type { Bag, ItemId } from "../data/items";
+import type { RecipeId } from "../data/recipes";
 import type { SiteKind, SiteOptionId } from "../data/sites";
+import type { ChapterId, SpotId } from "../data/story";
+import type { Attrs } from "../data/story-rules";
 
 export const STATS = ["food", "water", "strength", "spirit"] as const;
 export type Stat = (typeof STATS)[number];
@@ -44,6 +47,34 @@ export interface Site {
   loot: { item: ItemId; count: number }[];
 }
 
+/** 故事里的地点：字条、关卡、目标、遗落包。内容在 data/story.ts。 */
+export interface Spot {
+  id: SpotId;
+  pos: number;
+}
+
+/** 上次倒下时掉的东西。 */
+export interface Lost {
+  chapter: ChapterId;
+  layer: number;
+  pos: number;
+  items: Partial<Bag>;
+}
+
+/** 故事模式这一趟的情况；肉鸽模式没有这一项。 */
+export interface Trip {
+  chapter: ChapterId;
+  attrs: Attrs;
+  /** 从火塘仓库带出来的东西。结算时才从仓库扣，这一趟的存档坏了也不会少东西。 */
+  taken: Partial<Bag>;
+  recipes: RecipeId[];
+  /** 读过的字条和已经通过的关卡。 */
+  done: SpotId[];
+  /** 出发前各层已画的地图。 */
+  maps: string[];
+  lost: Lost | null;
+}
+
 export interface Floor {
   /** 按行展开的 Tile 字符串。 */
   tiles: string;
@@ -59,6 +90,8 @@ export interface Floor {
   hazards: Hazard[];
   beasts: Beast[];
   sites: Site[];
+  /** 只有故事模式有。 */
+  spots?: Spot[];
 }
 
 export interface GameState {
@@ -86,6 +119,7 @@ export interface GameState {
   steps: number;
   sinceRest: number;
   camps: number;
+  story?: Trip;
 }
 
 export type Action =
@@ -98,7 +132,10 @@ export type Action =
   /** 泼一把灯油让火猛地窜起来，吓退野兽。 */
   | { type: "flare" }
   | { type: "choose"; option: SiteOptionId }
-  | { type: "camp"; tent: boolean; fire: boolean; bedroll?: boolean };
+  | { type: "camp"; tent: boolean; fire: boolean; bedroll?: boolean; /** 有柴也先烧苔蜡块。 */ brick?: boolean }
+  /** 以下只在故事模式里有效。 */
+  | { type: "combine"; a: ItemId; b: ItemId }
+  | { type: "visit" };
 
 export type Reject =
   | "over"
@@ -118,7 +155,10 @@ export type Reject =
   | "noBeast"
   | "beastNear"
   | "choose"
-  | "tooWeak";
+  | "tooWeak"
+  | "noBlend"
+  | "needFire"
+  | "needTool";
 
 export type GameEvent =
   | { type: "rejected"; reason: Reject }
@@ -147,7 +187,11 @@ export type GameEvent =
   | { type: "phantom"; kind: "steps" | "light" }
   | { type: "phantomGone" }
   | { type: "died"; causes: Stat[] }
-  | { type: "escaped" };
+  | { type: "escaped" }
+  | { type: "combined"; a: ItemId; b: ItemId; item: ItemId; first: boolean }
+  | { type: "spotSeen"; id: SpotId }
+  | { type: "visited"; id: SpotId; learned: RecipeId | null }
+  | { type: "recovered"; items: Partial<Bag> };
 
 export interface StepResult {
   state: GameState;

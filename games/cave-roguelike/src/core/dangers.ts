@@ -3,8 +3,9 @@ import { BEAST, BEASTS, HAZARDS, ICE_HOLDS, PHANTOM, VENT_CYCLE, VENT_ERUPTS } f
 import { bagWeight } from "./bag";
 import { at, DIRS, distance, flood, hasSight, inMap, pathTo, xOf, yOf } from "./grid";
 import { Rng } from "./rng";
+import { hasLamp, rulesOf } from "./rules";
 import { applyStats, beastVisible, burnOil, floorOf, isClear, lampLit, nearFire, oilLeft, withFloor } from "./state";
-import type { Beast, GameEvent, GameState, Hazard, Reject } from "./types";
+import type { Beast, GameEvent, GameState, Hazard, Reject, Stats } from "./types";
 
 export const hazardAt = (s: GameState, pos: number): Hazard | undefined =>
   floorOf(s).hazards.find((h) => !h.spent && h.cells.includes(pos));
@@ -22,6 +23,13 @@ export const ventPhase = (s: GameState, hazard: Hazard): number => (s.turns + ha
 
 export const iceHolds = (s: GameState): boolean => bagWeight(s.bag) <= ICE_HOLDS;
 
+/** 危险地形对现在的你有多疼。 */
+export function hazardDamage(s: GameState, kind: Hazard["kind"]): Partial<Stats> {
+  const { damage } = HAZARDS[kind];
+  const { rockfall } = rulesOf(s);
+  return kind === "rockfall" && rockfall !== 1 ? { strength: damage.strength! * rockfall } : damage;
+}
+
 /** 踩上落石区和薄冰的瞬间结算，整片随之失效。喷口在回合末结算。 */
 export function triggerHazard(s: GameState, from: number, events: GameEvent[]): GameState {
   const hazard = hazardAt(s, s.pos);
@@ -30,7 +38,7 @@ export function triggerHazard(s: GameState, from: number, events: GameEvent[]): 
     if (!hazard.cells.includes(from)) events.push({ type: "iceHeld" });
     return s;
   }
-  const { damage } = HAZARDS[hazard.kind];
+  const damage = hazardDamage(s, hazard.kind);
   events.push({ type: "hurt", by: hazard.kind, damage });
   const hazards = floorOf(s).hazards.map((h) => (h === hazard ? { ...h, spent: true } : h));
   return applyStats(withFloor(s, { hazards }), damage, events);
@@ -150,7 +158,7 @@ const inFlareRange = (s: GameState): Beast[] =>
 export const canFlare = (s: GameState): boolean => lampLit(s) && oilLeft(s) >= BEAST.flareOil;
 
 export function flare(s: GameState, events: GameEvent[]): GameState | Reject {
-  if (!s.bag.lamp) return "noLamp";
+  if (!hasLamp(s.bag)) return "noLamp";
   if (!s.lampOn) return "lampOff";
   if (!canFlare(s)) return "noOil";
   const near = inFlareRange(s).filter((b) => b.mood === "alert" || beastVisible(s, b));

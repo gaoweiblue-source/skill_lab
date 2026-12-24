@@ -8,9 +8,12 @@ import { HelpText } from "./HelpText";
 import { Dialog } from "./parts";
 import { SoundPanel } from "./SoundPanel";
 import { useGame } from "./store";
+import { useStory } from "./story";
+import { CHAPTERS } from "../data/story";
 
 export function TitleScreen() {
-  const { saved, profile, progress, notice, resume, toPrep } = useGame();
+  const { saved, profile, progress, notice, resume, toPrep, toStory } = useGame();
+  const { story, saved: trip, issue, notice: storyNotice } = useStory();
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState<"codex" | "help" | "sound" | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -35,6 +38,7 @@ export function TitleScreen() {
         <h1>深洞余火</h1>
         <p>备好背包，下到第 3 层取回遗物，再活着走出来。</p>
         {notice && <p className="bad">{notice}</p>}
+        {issue && <p className="bad">{storyNotice}</p>}
         <div className="stack">
           {saved && (
             <button className="primary" autoFocus onClick={resume}>
@@ -48,6 +52,9 @@ export function TitleScreen() {
               {saved ? "出发后会放弃当前探险，确定？" : "新的探险"}
             </button>
           )}
+          <button className="story-entry" disabled={issue === "newer"} onClick={toStory}>
+            {trip ? `继续故事（${CHAPTERS[trip.story!.chapter].name} 第 ${trip.layer} 层，${trip.steps} 步）` : story.scenes.length ? "故事模式（回到火塘）" : "故事模式"}
+          </button>
           <div className="row split">
             <button onClick={() => setOpen("codex")}>图鉴</button>
             <button onClick={() => setOpen("help")}>怎么玩</button>

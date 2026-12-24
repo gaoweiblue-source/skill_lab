@@ -1,0 +1,49 @@
+import { at, DIRS, distance, flood, inMap, pathTo, xOf, yOf } from "../core/grid";
+import type { Rng } from "../core/rng";
+import type { Floor, Pile, Spot } from "../core/types";
+import type { StoryLayer } from "../data/story";
+
+const NEAR = 3;
+const SIDE = 7;
+
+/** 在生成好的一层里摆上故事内容。用单独的随机数，不影响地图本身。 */
+export function dress(floor: Floor, layer: StoryLayer, rng: Rng, goal: number): Floor {
+  const open = (p: number) => floor.tiles[p] !== "#";
+  const search = flood(floor.up, open);
+  const path = pathTo(search, goal);
+  const taken = new Set([floor.up, goal, ...floor.springs, ...floor.piles, ...floor.sites].map((p) => (typeof p === "number" ? p : p.pos)));
+  for (const h of floor.hazards) for (const c of h.cells) taken.add(c);
+  const homes = floor.beasts.map((b) => b.home);
+  // 只用四面都走得通的格子，摆上东西也不会堵路。
+  const free = search.order.filter((p) => floor.tiles[p] === "." && !taken.has(p) && DIRS.every(([dx, dy]) => inMap(xOf(p) + dx, yOf(p) + dy) && open(at(xOf(p) + dx, yOf(p) + dy))));
+  const pathDist = (p: number) => Math.min(...path.map((q) => distance(p, q)));
+
+  const take = (rank: (p: number) => number, slack = 0): number => {
+    const left = free.filter((p) => !taken.has(p));
+    const ranked = left.map((p) => [p, rank(p)] as const).sort((a, b) => a[1] - b[1]);
+    const good = ranked.filter(([, r]) => r <= ranked[0][1] + slack);
+    const [pos] = rng.pick(good);
+    taken.add(pos);
+    return pos;
+  };
+
+  const spots: Spot[] = layer.spots.map(({ id, at: place }) => {
+    if (place === "goal") return { id, pos: goal };
+    if (place === "side") return { id, pos: take((p) => -Math.min(SIDE, pathDist(p)) - Math.min(SIDE, ...homes.map((h) => distance(h, p)))) };
+    return { id, pos: take((p) => distance(p, path[Math.round(place.path * (path.length - 1))])) };
+  });
+
+  const piles: Pile[] = layer.items.flatMap(({ item, count, at: place }) =>
+    Array.from({ length: count }, () => {
+      const nest = place === "nest" && homes.length ? homes[homes.length - 1] : null;
+      const pos =
+        nest !== null
+          ? take((p) => Math.max(0, distance(p, nest) - 2))
+          : place === "near"
+            ? take((p) => Math.max(0, pathDist(p) - NEAR) + (homes.some((h) => distance(h, p) < 5) ? 5 : 0))
+            : take(() => 0);
+      return { pos, item, count: 1 };
+    }),
+  );
+  return { ...floor, piles: [...floor.piles, ...piles], spots };
+}

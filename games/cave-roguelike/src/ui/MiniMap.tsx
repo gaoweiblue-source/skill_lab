@@ -2,6 +2,8 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { beastVisible, floorOf } from "../core/game";
 import { at, CELLS, distance, inMap, MAP_H, MAP_W, xOf, yOf } from "../core/grid";
 import { optionsLeft } from "../core/sites";
+import { spotOpen } from "../core/spots";
+import { SPOTS } from "../data/story";
 import type { GameState } from "../core/types";
 import { COLORS, ink } from "../render/palette";
 
@@ -25,6 +27,8 @@ export function MiniMap({ run, onPick }: { run: GameState; onPick: (target: numb
     for (const h of floor.hazards) if (!h.spent) for (const p of h.cells) if (floor.seen[p]) dot(p, "r");
     for (const s of floor.sites) if (floor.seen[s.pos] && optionsLeft(s).length) dot(s.pos, "e");
     for (const pile of floor.piles) if (floor.seen[pile.pos]) dot(pile.pos, pile.item === "relic" ? "y" : "p");
+    // 目标、关卡和自己掉的包用最亮的黄，字条和刻痕用青白。
+    for (const o of floor.spots ?? []) if (floor.seen[o.pos] && spotOpen(run, o)) dot(o.pos, SPOTS[o.id].gives || SPOTS[o.id].needs?.length || o.id === "lost" ? "y" : "C");
     for (const b of floor.beasts) if (beastVisible(run, b)) dot(b.pos, "r");
     dot(run.pos, "w");
   }, [run, floor]);

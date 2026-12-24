@@ -20,7 +20,9 @@ const KEYS = [
 
 export function HelpText() {
   const touch = useLayout((s) => s.touch);
-  const { guide, restartGuide } = useGame();
+  const { guide, restartGuide, run } = useGame();
+  const story = !!run?.story;
+  const keys = story ? [...KEYS.filter(([key]) => key !== "J"), ["R", "拼合"], ["6", "药膏"], ["7", "热菌汤"], ["8", "炖锅"]] : KEYS;
   const fresh = !guide.off && !guide.done.length;
   return (
     <>
@@ -37,13 +39,24 @@ export function HelpText() {
         <dd>裂纹、薄冰和喷口都看得见，绕开或等一等。走到边上会停下，再走一步才会踩进去。</dd>
         <dt>野兽</dt>
         <dd>没法打，只能绕开、举火吓退或硬闯。它们怕篝火。</dd>
-        <dt>余火</dt>
-        <dd>每次探险都会带回余火，走得越深越多，失败也算。攒够了会解锁新的物品和洞窟。</dd>
+        {story ? (
+          <>
+            <dt>拼合</dt>
+            <dd>捡到的东西可以两两拼合，在空地上花 1 回合。拼不成不会少东西。</dd>
+            <dt>倒下</dt>
+            <dd>阿棠会背你回去。装备和地图都在，这一趟捡的东西掉在原地，下次能捡回来。</dd>
+          </>
+        ) : (
+          <>
+            <dt>余火</dt>
+            <dd>每次探险都会带回余火，走得越深越多，失败也算。攒够了会解锁新的物品和洞窟。</dd>
+          </>
+        )}
         {!touch && (
           <>
             <dt>操作</dt>
             <dd>
-              {KEYS.map(([key, text]) => (
+              {keys.map(([key, text]) => (
                 <span key={key}>
                   <kbd>{key}</kbd> {text}
                 </span>

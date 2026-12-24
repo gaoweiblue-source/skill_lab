@@ -1,13 +1,16 @@
-import { contextOf, feltTemp, interactionAt, isLit, lampLit } from "../core/game";
+import { caveOf, contextOf, feltTemp, interactionAt, isLit, lampLit, oilLeft } from "../core/game";
+import { depthOf } from "../core/floors";
+import { hasLamp } from "../core/rules";
 import { bagWeight } from "../core/bag";
 import { canFlare } from "../core/dangers";
 import { stepCost } from "../core/survival";
 import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
-import { CAVES, LAYERS } from "../data/caves";
+import { CAVES } from "../data/caves";
 import { BEAST } from "../data/dangers";
 import { ITEMS, type ItemId } from "../data/items";
 import { SITES } from "../data/sites";
+import { CHAPTERS, SPOTS } from "../data/story";
 import { dangerHint } from "./hints";
 import { press, useLayout } from "./layout";
 import { STAT_NAMES } from "./messages";
@@ -15,7 +18,7 @@ import { MiniMap } from "./MiniMap";
 import { MovePad } from "./MovePad";
 import { ItemIcon, StatIcon } from "./parts";
 import { MuteButton } from "./SoundPanel";
-import { useGame } from "./store";
+import { hasGoal, useGame } from "./store";
 
 function promptText(run: GameState): string | null {
   const target = interactionAt(run);
@@ -27,6 +30,8 @@ function promptText(run: GameState): string | null {
     }
     case "site":
       return `查看${SITES[target.kind].name}`;
+    case "spot":
+      return target.id === "lost" ? `捡回${SPOTS.lost.name}` : `查看${SPOTS[target.id].name}`;
     case "fill":
       return `灌满空水袋（还能取 ${target.left} 次）`;
     case "drink":
@@ -49,6 +54,9 @@ const QUICK: { key: string; item: ItemId; label: string }[] = [
 const EXTRA: typeof QUICK = [
   { key: "4", item: "tea", label: "喝苦茶" },
   { key: "5", item: "jerky", label: "吃肉干" },
+  { key: "6", item: "salve", label: "抹药膏" },
+  { key: "7", item: "soup", label: "喝热菌汤" },
+  { key: "8", item: "stew", label: "吃炖锅" },
 ];
 
 function Stats({ run }: { run: GameState }) {
@@ -70,6 +78,8 @@ function Stats({ run }: { run: GameState }) {
   );
 }
 
+const placeOf = (run: GameState): string => (run.story ? CHAPTERS[run.story.chapter].name : CAVES[caveOf(run)].name);
+
 function Temp({ run }: { run: GameState }) {
   const temp = Math.round(feltTemp(run));
   const mood = temp < BALANCE.coldBelow ? "cold" : temp > BALANCE.hotAbove ? "hot" : "mild";
@@ -81,7 +91,7 @@ function Temp({ run }: { run: GameState }) {
 }
 
 const Light = ({ run }: { run: GameState }) => (
-  <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${run.lampFuel + run.bag.oil * BALANCE.oilSteps}` : isLit(run) ? "篝火照明" : "没有光"}</span>
+  <span className={isLit(run) ? "" : "bad"}>{lampLit(run) ? `灯油 ${oilLeft(run)}` : isLit(run) ? "篝火照明" : "没有光"}</span>
 );
 
 function Tip() {
@@ -124,7 +134,7 @@ function WideHud({ run }: { run: GameState }) {
       <section className="panel info">
         <div className="line">
           <b>
-            {CAVES[run.cave].name} {run.layer}/{LAYERS} 层
+            {placeOf(run)} {run.layer}/{depthOf(run)}{!run.story && " 层"}
           </b>
           <Temp run={run} />
         </div>
@@ -159,9 +169,9 @@ function WideHud({ run }: { run: GameState }) {
               <b>{run.bag[item]}</b>
             </button>
           ))}
-          <button title="开关油灯" disabled={!run.bag.lamp} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
+          <button title="开关油灯" disabled={!hasLamp(run.bag)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
             <kbd>L</kbd>
-            <ItemIcon item="lamp" />
+            <ItemIcon item={run.bag.everLamp ? "everLamp" : run.bag.minerLamp ? "minerLamp" : "lamp"} />
             <b>{lampLit(run) ? "开" : "关"}</b>
           </button>
           <button title={`举火吓退附近的野兽，耗 ${BEAST.flareOil} 步灯油`} disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>
@@ -181,6 +191,12 @@ function WideHud({ run }: { run: GameState }) {
             <kbd>B</kbd>
             <b>{bagWeight(run.bag)}kg</b>
           </button>
+          {run.story && (
+            <button title="把两样东西拼成一样" onClick={() => setPanel("craft")}>
+              <kbd>R</kbd>
+              <b>拼合</b>
+            </button>
+          )}
           <MuteButton />
           <button title="菜单" onClick={() => setPanel("menu")}>
             <kbd>Esc</kbd>
@@ -198,14 +214,14 @@ function CompactHud({ run }: { run: GameState }) {
   const prompt = promptText(run);
   const hint = dangerHint(run);
   // 刚进洞就站在洞口，别把“离开”做得太显眼。
-  const quiet = interactionAt(run)?.type === "exit" && !run.bag.relic;
+  const quiet = interactionAt(run)?.type === "exit" && !hasGoal(run);
   return (
     <>
       <Stats run={run} />
       <section className="panel map">
         <MiniMap run={run} onPick={walkTo} />
         <b>
-          {CAVES[run.cave].name} {run.layer}/{LAYERS} 层
+          {placeOf(run)} {run.layer}/{depthOf(run)}{!run.story && " 层"}
         </b>
       </section>
       <p className="line info">
@@ -235,7 +251,7 @@ function CompactHud({ run }: { run: GameState }) {
             <b>{run.bag[item]}</b>
           </button>
         ))}
-        <button disabled={!run.bag.lamp} aria-pressed={lampLit(run)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
+        <button disabled={!hasLamp(run.bag)} aria-pressed={lampLit(run)} className={lampLit(run) ? "on" : ""} onClick={() => act({ type: "toggleLamp" })}>
           油灯{lampLit(run) ? "开" : "关"}
         </button>
         <button disabled={!canFlare(run)} onClick={() => act({ type: "flare" })}>

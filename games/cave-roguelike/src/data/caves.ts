@@ -67,7 +67,24 @@ export const CAVES: Record<CaveId, CaveDef> = {
   },
 };
 
+/** 生成一层需要知道的全部条件。 */
+export interface LayerSpec {
+  cave: CaveId;
+  temp: number;
+  /** 最底层没有下行口。 */
+  last: boolean;
+  /** 目标处放遗物；故事模式的目标另行摆放。 */
+  relic: boolean;
+  /** 不写就用这种洞窟默认的。 */
+  hazards?: readonly HazardKind[];
+  beasts?: readonly BeastKind[];
+  sites?: readonly SiteKind[];
+}
+
 export const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 
 export const layerTemp = (cave: CaveId, layer: number): number =>
   CAVES[cave].baseTemp + CAVES[cave].tempPerLayer * (layer - 1);
+
+/** 肉鸽模式：三层都是同一种洞窟，遗物在最底层。 */
+export const rogueLayer = (cave: CaveId, layer: number): LayerSpec => ({ cave, temp: layerTemp(cave, layer), last: layer === LAYERS, relic: true });
