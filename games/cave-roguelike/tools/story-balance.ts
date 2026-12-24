@@ -3,7 +3,7 @@ import { STANDARD_PACK, type Bag } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { ATTR_IDS, ATTR_MAX, type Attrs } from "../src/data/story-rules";
 import { playAnywhere, playStory, type StoryBotOptions, type StoryPlay } from "./story-bot";
-import { ECHO_PACK, gearRuns, HOT_PACK, ICE_PACK, storyAt } from "./story-packs";
+import { ECHO_PACK, gearRuns, HOT_PACK, ICE_PACK, RIFT_PACK, storyAt } from "./story-packs";
 
 const games = Number(process.argv[2] ?? 1000);
 /** 固定地图上模拟人的失误：每回合有 6% 的机会走岔一步。 */
@@ -66,4 +66,15 @@ for (const [chapter, name, pack, wear] of [
   report("不加点", chapter, { ...story, attrs: attrs({}) }, pack);
   report("预期属性，不带对应衣物", chapter, story, { ...pack, [wear]: 0 });
   report("四项全满（实际达不到）", chapter, { ...story, points: 16, attrs: MAXED }, pack);
+}
+if (want("rift")) {
+  // 两件外衣路上要换着穿，机器人按冷热换装。
+  const story = storyAt("rift");
+  const swap = { swap: true, craft: ["waxBrick", "salve"] } as const;
+  console.log(`第四章（每组 ${games} 局）`);
+  report("预期属性，斗篷和披风都带", "rift", story, RIFT_PACK, swap);
+  report("不加点", "rift", { ...story, attrs: attrs({}) }, RIFT_PACK, swap);
+  report("预期属性，不带斗篷", "rift", story, { ...RIFT_PACK, cloak: 0 }, swap);
+  report("预期属性，不带披风", "rift", story, { ...RIFT_PACK, mantle: 0 }, swap);
+  report("四项全满（实际达不到）", "rift", { ...story, points: 16, attrs: MAXED }, RIFT_PACK, swap);
 }

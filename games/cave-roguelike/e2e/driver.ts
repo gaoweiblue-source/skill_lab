@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { Action, GameState, Stat } from "../src/core/types";
 import type { CaveId } from "../src/data/caves";
 import { CAVES } from "../src/data/caves";
+import { SLOT_NAMES } from "../src/data/equipment";
 import { ITEM_IDS, ITEMS, type Bag, type ItemId } from "../src/data/items";
 import { SITES } from "../src/data/sites";
 import { play, type BotOptions } from "../tools/bot";
@@ -42,6 +43,8 @@ export interface Hands {
   button: (name: "camp" | "bag" | "wait" | "flare") => Promise<void>;
   /** 在洞里打开拼合台。 */
   craft: () => Promise<void>;
+  /** 在洞里打开装备页。 */
+  gear: () => Promise<void>;
 }
 
 const ARROWS: Record<string, string> = { "0,-1": "ArrowUp", "0,1": "ArrowDown", "-1,0": "ArrowLeft", "1,0": "ArrowRight" };
@@ -55,6 +58,7 @@ export const keyboard = (page: Page): Hands => ({
   use: (item) => page.keyboard.press(USE_KEYS[item]!),
   button: (name) => page.keyboard.press(KEYS[name]),
   craft: () => page.keyboard.press("r"),
+  gear: () => page.keyboard.press("v"),
 });
 
 const PAD: Record<string, string> = { "0,-1": "向上走", "0,1": "向下走", "-1,0": "向左走", "1,0": "向右走" };
@@ -79,6 +83,10 @@ export const touch = (page: Page): Hands => {
     craft: async () => {
       await tap("背包");
       await page.getByRole("button", { name: "打开拼合台" }).tap();
+    },
+    gear: async () => {
+      await tap("背包");
+      await page.getByRole("button", { name: /^身上：/ }).tap();
     },
   };
 };
@@ -149,6 +157,15 @@ export async function perform(page: Page, actions: Action[], { pause = 0, hands 
         await press(table.getByRole("button", { name: `放上${ITEMS[action.b].name}` }));
         await press(table.getByRole("button", { name: /^(拼合|试着拼)$/ }));
         await press(table.getByRole("button", { name: "关闭" }));
+        break;
+      }
+      case "equip": {
+        const dialog = page.getByRole("dialog", { name: "装备" });
+        await hands.gear();
+        await press(dialog.getByRole("button", { name: `${SLOT_NAMES[action.slot]}：` }));
+        if (!action.item) throw new Error("脚本不支持卸下");
+        await press(dialog.getByRole("button", { name: `换上${ITEMS[action.item].name}`, exact: true }));
+        await press(dialog.getByRole("button", { name: "关闭" }));
         break;
       }
       case "visit":

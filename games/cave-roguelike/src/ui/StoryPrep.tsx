@@ -31,7 +31,8 @@ export function StoryPrep() {
   const standard = trimPack(story, STANDARD_PACK);
   const change = (item: ItemId, delta: number) => setPack(withItem(pack, item, delta));
   const takes = (next: typeof pack) => !!repack({ ...story, pack }, pack, next);
-  const temps = [...new Set([Math.min(...layers.map((l) => l.temp)), Math.max(...layers.map((l) => l.temp))])].join(" 到 ");
+  const all = layers.flatMap((l) => [l.temp, l.tempTo ?? l.temp]);
+  const temps = [...new Set([Math.min(...all), Math.max(...all)])].join(" 到 ");
   return (
     <main className="screen prep story-prep">
       <section className="panel col-cave">

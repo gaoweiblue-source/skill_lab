@@ -2,9 +2,10 @@ import { begin, canCamp, floorOf, interactionAt, nearFire, step } from "../src/c
 import { withItem } from "../src/core/bag";
 import { dress, equip, fitsIn } from "../src/core/equip";
 import { depart, type Story } from "../src/core/journey";
-import { DIRS, flood, pathTo, route } from "../src/core/grid";
+import { distance, DIRS, flood, pathTo, route, xOf, yOf } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
 import { canPass, spotHere, spotOpen } from "../src/core/spots";
+import { isClear } from "../src/core/state";
 import { Rng } from "../src/core/rng";
 import type { Action, GameState, Spot } from "../src/core/types";
 import { GEAR_SLOTS, HANDS, SLOTS } from "../src/data/equipment";
@@ -126,7 +127,15 @@ export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   }
   const need = (item: ItemId) => plan.missing.includes(item);
   const here = interactionAt(s);
-  if (here?.type === "pick" && !here.fits && need(here.item)) return { type: "drop", item: ROOM.find((id) => bag[id] > 0 && !gate!.needs!.some((tool) => partsIn(tool).includes(id)))! };
+  // 要的东西落在不能放东西的地方（比如事件点上），得先在旁边腾出格子。
+  const awkward = canCamp(s) && floorOf(s).piles.some((p) => floorOf(s).seen[p.pos] && need(p.item) && distance(p.pos, s.pos) <= 2 && !isClear(floorOf(s), p.pos) && !fitsIn(s, withItem(bag, p.item, 1)));
+  if (!awkward && here?.type === "pick" && !here.fits && need(here.item) && !canCamp(s)) {
+    const { floors, layer, pos } = s;
+    const search = flood(pos, (p) => floors[layer - 1].tiles[p] !== "#");
+    const [next] = pathTo(search, search.order.find((p) => isClear(floors[layer - 1], p))!);
+    return { type: "move", dx: xOf(next) - xOf(pos), dy: yOf(next) - yOf(pos) };
+  }
+  if (awkward || (here?.type === "pick" && !here.fits && need(here.item))) return { type: "drop", item: ROOM.find((id) => bag[id] > 0 && !gate!.needs!.some((tool) => partsIn(tool).includes(id)))! };
   if (stats.strength <= 45 && bag.salve > 0) return { type: "use", item: "salve" };
   if (stats.food <= 60 && bag.stew > 0) return { type: "use", item: "stew" };
   if (stats.food <= 65 && bag.soup > 0) return { type: "use", item: "soup" };

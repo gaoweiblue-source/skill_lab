@@ -93,6 +93,9 @@ const SCENE_WHEN: Record<SceneId, (s: Story) => boolean> = {
   "hot-done": (s) => s.cleared.includes("hot"),
   "page-one": (s) => s.done.includes("echo-page"),
   "page-two": (s) => s.done.includes("hot-page"),
+  "rift-open": (s) => s.cleared.includes("hot"),
+  "rift-done": (s) => s.cleared.includes("rift"),
+  "letter-done": (s) => s.done.includes("rift-niche"),
 };
 /** 回到火塘时该放的下一段对话。 */
 export const nextScene = (s: Story): SceneId | null => SCENE_IDS.find((id) => !s.scenes.includes(id) && SCENE_WHEN[id](s)) ?? null;

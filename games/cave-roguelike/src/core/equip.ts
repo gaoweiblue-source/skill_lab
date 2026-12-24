@@ -1,7 +1,7 @@
 import { BALANCE as B } from "../data/balance";
 import { EFFECTS, fitsSlot, GEAR_SLOTS, HANDS, HELD, HOOK_HELMET, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../data/items";
-import { RECIPES, type Recipe } from "../data/recipes";
+import { isKept, RECIPES, type Recipe } from "../data/recipes";
 import { fits, wornCount } from "./bag";
 import type { GameState } from "./types";
 
@@ -58,7 +58,7 @@ export function dress(bag: Bag, temp?: number): Worn {
   const first = (...ids: ItemId[]) => ids.find((id) => bag[id] > 0);
   const hot = temp !== undefined && temp > B.hotAbove;
   const cold = temp !== undefined && temp < B.coldBelow;
-  const lamp = first("everLamp", "minerLamp", "lamp");
+  const lamp = first("undying", "everLamp", "minerLamp", "lamp");
   const head = first(HOOK_HELMET, "hat");
   // 挂灯照得近 1 格，只在冷处、手炉和手杖都要拿时才值得。
   const hook = head === HOOK_HELMET && cold && first("warmer") && first("ironStaff", "staff") ? lamp : undefined;
@@ -121,8 +121,8 @@ function partsIn(item: ItemId): ItemId[] {
   return r ? [r.a, r.b, ...partsIn(r.a), ...partsIn(r.b)] : [];
 }
 
-/** 这一格还能拼出来的下一档：手里没有这件或比它更高的，而且要升级的那件已经有了。 */
+/** 这一格还能拼出来的下一档：手里没有这件或比它更高的，而且要升级的那件已经有了。只有一件的剧情东西到手之前不提。 */
 export function nextTiers(slot: Slot, owns: (item: ItemId) => boolean): Recipe[] {
   const owned = ALL_ITEM_IDS.filter((id) => fitsSlot(id, slot) && owns(id));
-  return RECIPES.filter((r) => fitsSlot(r.id, slot) && !owns(r.id) && !owned.some((o) => partsIn(o).includes(r.id)) && [r.a, r.b].every((x) => !fitsSlot(x, slot) || owns(x)));
+  return RECIPES.filter((r) => fitsSlot(r.id, slot) && !owns(r.id) && !owned.some((o) => partsIn(o).includes(r.id)) && [r.a, r.b].every((x) => (!fitsSlot(x, slot) && !isKept(x)) || owns(x)));
 }

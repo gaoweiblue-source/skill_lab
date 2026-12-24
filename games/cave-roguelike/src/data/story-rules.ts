@@ -20,6 +20,7 @@ export const GEAR = {
   glowSight: 3,
   glowDark: 1.8,
   everOil: 2,
+  undyingOil: 4,
   /** 挂在灯盔上的灯比拿在手里照得近几格。 */
   hookSightLoss: 1,
   /** 带着护身符，精神低于这个数才会看见幻觉。 */

@@ -1,12 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { allot, combineAtHub, hear, NEW_STORY, nextScene, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
+import { allot, combineAtHub, depart, hear, NEW_STORY, nextScene, pointsLeft, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
 import { ALL_ITEM_IDS, ITEMS, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
+import type { Worn } from "../src/data/equipment";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { STORY_VERSION } from "../src/save/story";
 import { PACKS } from "../tools/packs";
-import { playStory, type StoryBotOptions, type StoryPlay } from "../tools/story-bot";
-import { HOT_PACK, ICE_PACK } from "../tools/story-packs";
+import { finish, playStory, type StoryBotOptions, type StoryPlay } from "../tools/story-bot";
+import { HOT_PACK, ICE_PACK, RIFT_PACK } from "../tools/story-packs";
 import { enter, keyboard, perform, touch, type Hands } from "./driver";
 
 const LUCK = 7;
@@ -150,9 +151,9 @@ for (const [name, viewport] of Object.entries(PHONES)) {
 }
 
 /** 找一份运气：机器人能活着带回主线物品和要的支线。 */
-function lucky(story: Story, chapter: ChapterId, bag: Bag, wanted: ItemId[], opts?: StoryBotOptions): StoryPlay & { luck: number } {
+function lucky(story: Story, chapter: ChapterId, bag: Bag, wanted: ItemId[], opts?: StoryBotOptions, worn?: Worn): StoryPlay & { luck: number } {
   for (let luck = 1; luck < 200; luck++) {
-    const play = playStory(story, chapter, bag, luck, opts);
+    const play = worn ? finish(depart(story, chapter, bag, `bot-${story.trips}-${luck}`, luck, worn), opts) : playStory(story, chapter, bag, luck, opts);
     if (play.state.status === "escaped" && wanted.every((id) => play.state.bag[id] > 0)) return { ...play, luck };
   }
   throw new Error(`${chapter} 没找到合适的运气`);
@@ -265,6 +266,87 @@ async function playOn(page: Page, hands: Hands, samples = false): Promise<void> 
   await expect(page.getByRole("button", { name: "故事模式（回到火塘）" })).toBeVisible();
 }
 
+/** 接着第四版停在第三章结束的存档：听完开场，缝斗篷，备两件外衣，走完第四章，把信也带回来。 */
+async function playRift(page: Page, hands: Hands, samples = false): Promise<void> {
+  const old = JSON.parse(readFileSync("tests/fixtures/saves/story-v4-hot-done.json", "utf8")) as Record<string, string>;
+  await page.addInitScript((data) => {
+    if (!localStorage.getItem("cave-roguelike/story")) for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
+  }, old);
+  await page.goto("/");
+  await click(page, hands, "故事模式（回到火塘）");
+  const talk = page.getByRole("dialog", { name: "对话" });
+  await expect(talk).toContainText("一头是冰，一头是火");
+  for (const button of ["继续", "继续", "继续"]) await click(page, hands, button);
+  // 那份存档里当时没把字条给她看。
+  await expect(talk).toContainText("你还有话没跟我说");
+  await click(page, hands, "好");
+  await expect(page.locator(".hub")).toContainText("第四章「裂谷」");
+  let story = await saved(page);
+  expect(story.stash.cenLamp).toBe(1);
+  if (!story.stash.cloak) story = await putTogether(page, hands, story, "hide", "hide");
+  if (!story.stash.mantle) throw new Error("披风应该还在");
+  while (pointsLeft(story)) {
+    const [id, name] = story.attrs.body < 3 ? (["body", "体质"] as const) : (["nerve", "胆识"] as const);
+    await addPoint(page, hands, name);
+    story = allot(story, id, 1);
+  }
+  story = await saved(page);
+
+  const pack = trimPack(story, RIFT_PACK);
+  expect(pack).toEqual(RIFT_PACK);
+  await click(page, hands, "备包进洞");
+  await hands.press(page.getByRole("button", { name: "第四章「" }));
+  await expect(page.getByText("气温 -6 到 40°C")).toBeVisible();
+  await click(page, hands, "清空");
+  for (const id of ALL_ITEM_IDS) for (let n = 0; n < pack[id]; n++) await click(page, hands, `多带${ITEMS[id].name}`);
+  const { worn } = await saved(page);
+  const play = lucky({ ...story, worn }, "rift", pack, [CHAPTERS.rift.item, "letter"], { sides: true, swap: true }, worn);
+  expect(play.actions.some((a) => a.type === "equip" && a.item === "mantle")).toBe(true);
+  await setLuck(page, play.luck);
+  await enter(page, hands);
+  const half = play.actions.length >> 1;
+  await perform(page, play.actions.slice(0, half), { hands });
+  if (samples) await sample(page, "mid-rift");
+  await page.reload();
+  await click(page, hands, /继续故事（第四章 第 \d 层/);
+  await perform(page, play.actions.slice(half), { hands });
+  await expectTrip(page, play);
+  await expect(page.getByRole("dialog", { name: "结算" })).toContainText("得到 2 点属性");
+  story = settleTrip(story, play.state);
+  await click(page, hands, "回火塘");
+  await expect(talk).toContainText("灰还是热的");
+  await click(page, hands, "跳过");
+  await expect(talk).toContainText("手指不是冻掉的");
+  for (const button of ["继续", "继续"]) await click(page, hands, button);
+  await expect(talk).toContainText("藏了一路的字条");
+  await skipTalk(page, hands);
+  await expect(page.locator(".hub")).toContainText("第五章还在路上");
+  story = hearAll(story);
+  const end = await saved(page);
+  expect(end).toMatchObject({ points: story.points, stash: story.stash, done: story.done, scenes: story.scenes, lost: null });
+  expect(end.cleared).toContain("rift");
+  expect(end.stash.undying).toBe(1);
+  if (samples) await sample(page, "rift-done");
+}
+
+test("键盘：拿第四版的存档接着走完第四章，中途换装、刷新，把信带回来", async ({ page }) => {
+  test.setTimeout(400_000);
+  watch(page);
+  await playRift(page, keyboard(page), true);
+});
+
+for (const [name, viewport] of Object.entries(PHONES)) {
+  test(`手机${name}：只用手指走完第四章`, async ({ browser }) => {
+    test.setTimeout(700_000);
+    const context = await browser.newContext({ ...devices["Pixel 7"], defaultBrowserType: undefined, viewport, screen: viewport, deviceScaleFactor: 3, baseURL: "http://localhost:5199" } as object);
+    const page = await context.newPage();
+    watch(page);
+    await playRift(page, touch(page));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await context.close();
+  });
+}
+
 const splitStash = (story: Story, item: ItemId) => (splitAtHub(story, item) as Story).stash;
 
 test("键盘：拿第一版的存档接着走完第二、三章，重返第一章侧室，拆装备，中途刷新", async ({ page }) => {
@@ -346,7 +428,7 @@ test("拼合台：看线索，试错不丢东西，拼成就记住；手记和�
   await put("铁片");
   await table.getByRole("button", { name: "试着拼" }).click();
   await expect(table).toContainText("拼出了新东西：钩绳");
-  await expect(table).toContainText("会拼的 1/37");
+  await expect(table).toContainText("会拼的 1/39");
   await table.getByRole("button", { name: "拼一个钩绳" }).click();
   await expect(table).toContainText("拼成了钩绳");
   expect((await saved(page)).stash).toEqual({ hide: 1, grapple: 2 });

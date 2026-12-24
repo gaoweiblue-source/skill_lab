@@ -828,6 +828,59 @@ kkkkkkkkkkkk`),
   boots: BOOTS,
   cramponBoots: CRAMPONS,
   frame: FRAME,
+  cenLamp: art(`
+....kkkk....
+...k4..4k...
+...kkkkkk...
+..kWggggGk..
+..kbck.bBk..
+..kckk.bBk..
+..kbckkbBk..
+..kkkkkkkk..
+..k4kk4kk3k.
+..kgGGGGKk..
+..kgGGGGKk..
+..kkkkkkkk..`),
+  shade: art(`
+............
+....kkkk....
+...kCcyYk...
+..kCcbyyok..
+..kcbkkyok..
+.kCck..kyok.
+.kcbk..kyok.
+.kcbk..ko9k.
+.kbBk..ko9k.
+.kbbBkko99k.
+..kkkkkkkk..
+............`),
+  undying: art(`
+....kkkk....
+...k4..4k...
+...kkkkkk...
+..kCcwYyYk..
+.kCckYYkyok.
+.kcbYwwYyok.
+.kcbYwwYoo9k
+.kbBkyykoo9k
+..kBbkko99k.
+..kkkkkkkk..
+..kgGGGGKk..
+..kkkkkkkk..`),
+  pageThree: recolor(PAGE, { r: "E", o: "e", y: "Y" }),
+  letter: art(`
+............
+............
+.kkkkkkkkkk.
+kwWwwwwwwWwk
+kwwWwwwwWwwk
+kwwwWwwWwwwk
+kwwwwWWwwwwk
+kwwwwwwwwwwk
+kwKKKKwwkkkk
+kwwwwwwk....
+.kkkkkkk....
+............`),
 };
 
 const SPEAKER = art(`

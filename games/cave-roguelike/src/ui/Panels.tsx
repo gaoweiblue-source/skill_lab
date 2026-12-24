@@ -9,7 +9,7 @@ import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { ITEMS, LOOT_IDS, type ItemId } from "../data/items";
-import { isPlot } from "../data/recipes";
+import { isKept } from "../data/recipes";
 import { SITES } from "../data/sites";
 import { formatSeed } from "../core/seed";
 import { Codex } from "./Codex";
@@ -58,7 +58,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
                   使用
                 </button>
               )}
-              <button disabled={!canCamp(run) || isPlot(item)} onClick={() => act({ type: "drop", item })}>
+              <button disabled={!canCamp(run) || isKept(item)} onClick={() => act({ type: "drop", item })}>
                 丢下
               </button>
             </div>

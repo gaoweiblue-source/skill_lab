@@ -3,7 +3,7 @@ import type { ItemId } from "./items";
 import type { RecipeId } from "./recipes";
 import { GEAR } from "./story-rules";
 
-export const CHAPTER_IDS = ["prologue", "echo", "ice", "hot"] as const;
+export const CHAPTER_IDS = ["prologue", "echo", "ice", "hot", "rift"] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 /** 地点的名字会写进存档，发布后不能改。 */
@@ -36,9 +36,16 @@ export const SPOT_IDS = [
   "hot-rubble",
   "hot-mark",
   "hot-camp",
+  "rift-mark",
+  "rift-note",
+  "rift-lamps",
+  "rift-niche",
+  "rift-wind",
+  "rift-line",
+  "rift-cen",
 ] as const;
 export type SpotId = (typeof SPOT_IDS)[number];
-export type SpotKind = "note" | "mark" | "camp" | "stele" | "lost" | "chest" | "friend" | "page" | "cliff" | "ice" | "room" | "rubble";
+export type SpotKind = "note" | "mark" | "camp" | "stele" | "lost" | "chest" | "friend" | "page" | "cliff" | "ice" | "room" | "rubble" | "wind";
 
 export interface SpotDef {
   kind: SpotKind;
@@ -262,6 +269,57 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     gives: "brokenLamp",
     got: "收好了摔裂的灯和字条。现在活着走回洞口！",
     act: "收好灯和字条",
+  },
+  "rift-mark": {
+    kind: "mark",
+    name: "冰壁上的手印",
+    pages: ["冰壁上按着一个手印，化进去半寸深，小指短了一截。手印里头还没结上新霜。"],
+  },
+  "rift-note": {
+    kind: "note",
+    name: "压在冰下的字条",
+    pages: ["是老岑的字：“冰珠和火欧泊，磨薄了对扣在一起，半边凉半边烫，风碰上就散。就是个灯罩。”"],
+    teaches: "shade",
+  },
+  "rift-lamps": {
+    kind: "note",
+    name: "三盏灭了的灯",
+    pages: ["石台上并排三盏灯，一盏比一盏老。油都是满的，芯子全焦了。", "墙上是老岑的字：“裂谷的风，什么灯都吹得灭。灯外头得有罩子，才养得住火。”"],
+    teaches: "undying",
+  },
+  "rift-niche": {
+    kind: "page",
+    name: "石龛",
+    pages: ["石龛里收着一副手套，左手小指剪掉了半截，缝得很密。底下压着半封信，抬头写着“阿棠”。"],
+    gives: "letter",
+    got: "收好了没写完的信。带回火塘交给阿棠。",
+    act: "收好信",
+  },
+  "rift-wind": {
+    kind: "wind",
+    name: "风口",
+    pages: ["冷风从左边灌进来，热风从右边扑过来，在这儿撞成一团。寻常的灯一凑过去就灭。"],
+    needs: ["undying"],
+    lack: "摸黑下去就是送死。得有一盏风吹不灭的灯，老岑那盏灯带来了吗？",
+    passed: "灯焰晃了两晃，站直了。你举着灯走进风里，身后的脚印一下子被吹平。",
+    act: "举着{tool}过去",
+  },
+  "rift-line": {
+    kind: "mark",
+    name: "冰和火的分界",
+    pages: ["左边的岩壁结着霜，右边的烫手，中间一道线直直往下。有人用炭笔描过，旁边写着：“还在沉。”"],
+  },
+  "rift-cen": {
+    kind: "camp",
+    name: "老岑落脚的地方",
+    pages: [
+      "没有帐篷，只有一件铺在地上的旧袄。旁边三块石头围着一小堆灰。",
+      "你把手伸进灰里。是热的。",
+      "石头底下压着一页纸，纸背有一行炭字：“没了灯，我摸黑下去。阿禾，你要是带着灯来，就跟上。”",
+    ],
+    gives: "pageThree",
+    got: "收好了《分火》残页三。老岑就在下面，先活着走回洞口！",
+    act: "收好残页",
   },
   // 名字和文字由界面按里面的东西写。
   lost: { kind: "lost", name: "你掉的包", pages: ["上次倒下时掉在这里的，还没被什么东西翻过。"] },
@@ -496,6 +554,64 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
           { item: "sulfur", count: 2 },
           { item: "hide", count: 1, at: "nest" },
           { item: "coin", count: 1 },
+        ],
+      }),
+    ],
+  },
+  rift: {
+    name: "第四章",
+    title: "裂谷",
+    seed: 2,
+    cave: "ice",
+    goal: "rift-cen",
+    item: "pageThree",
+    aim: "到第 3 层找老岑的落脚处",
+    advice: "斗篷和披风都带上，勤换。老岑的灯别忘了，柴也带一捆。",
+    attrTip: "裂谷忽冷忽热，底下又黑，最磨人的是精神；体质和胆识都管用。",
+    steps: 360,
+    layers: [
+      ice(-6, {
+        spots: [
+          { id: "rift-mark", at: { path: 0.3 } },
+          { id: "rift-note", at: { path: 0.6 } },
+        ],
+        items: [
+          { item: "pearl", count: 1, at: "near" },
+          { item: "iron", count: 1, at: "near" },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "moss", count: 2 },
+          { item: "wax", count: 1 },
+        ],
+      }),
+      hot(40, {
+        spots: [
+          { id: "rift-lamps", at: { path: 0.4 } },
+          { id: "rift-niche", at: "side" },
+          { id: "rift-wind", at: "goal" },
+        ],
+        items: [
+          { item: "opal", count: 1, at: "near" },
+          { item: "sulfur", count: 1, at: "near" },
+          { item: "moss", count: 1, at: "near" },
+          { item: "rope", count: 1 },
+          { item: "coin", count: 1 },
+        ],
+      }),
+      // 从冰的一头走到火的一头，半路要换一次外衣。
+      lime(-6, {
+        tempTo: 40,
+        last: true,
+        hazards: ["rockfall", "rockfall"],
+        beasts: ["bats", "crawler"],
+        sites: ["pack", "voice"],
+        spots: [
+          { id: "rift-line", at: { path: 0.5 } },
+          { id: "rift-cen", at: "goal" },
+        ],
+        items: [
+          { item: "hide", count: 1, at: "nest" },
+          { item: "fossil", count: 1 },
+          { item: "coin", count: 2 },
         ],
       }),
     ],

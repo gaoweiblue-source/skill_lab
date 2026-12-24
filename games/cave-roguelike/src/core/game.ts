@@ -1,7 +1,7 @@
 import { BALANCE as B } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
-import { isPlot } from "../data/recipes";
+import { isKept } from "../data/recipes";
 import type { SiteKind } from "../data/sites";
 import type { SpotId } from "../data/story";
 import { GEAR } from "../data/story-rules";
@@ -202,7 +202,7 @@ function consume(s: GameState, item: ItemId, events: GameEvent[]): GameState | R
 
 function drop(s: GameState, item: ItemId, events: GameEvent[]): GameState | Reject {
   if (s.bag[item] <= 0) return "noItem";
-  if (isPlot(item)) return "plotItem";
+  if (isKept(item)) return "plotItem";
   if (s.story && s.bag[item] <= wornCount(s.story.worn, item)) return "worn";
   if (!canCamp(s)) return "badSpot";
   const floor = floorOf(s);

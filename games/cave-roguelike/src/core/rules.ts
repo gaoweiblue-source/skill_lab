@@ -87,7 +87,7 @@ function sightOf(worn: Worn): number {
 export function rulesFor(attrs: Attrs, bag: Bag, worn: Worn = dress(bag)): Rules {
   const has = (...ids: ItemId[]) => ids.some((id) => bag[id] > 0);
   const pack = worn.back === "strap" || worn.back === "rig" || worn.back === "frame" ? GEAR.strapLoad : 0;
-  const glow = has("glowBag") || holds(worn, "everLamp");
+  const glow = has("glowBag") || holds(worn, "everLamp", "undying");
   return {
     freeLoadRatio: B.freeLoadRatio + (attrs.leg * GEAR.legLoad + pack) / B.maxWeight,
     fatigueSteps: B.fatigueSteps + attrs.leg * GEAR.legFatigue,
@@ -97,7 +97,7 @@ export function rulesFor(attrs: Attrs, bag: Bag, worn: Worn = dress(bag)): Rules
     sightLit: sightOf(worn),
     sightDark: glow ? GEAR.glowSight : B.sightDark,
     darkSpirit: glow ? GEAR.glowDark : B.darkSpirit,
-    oilSteps: B.oilSteps * (holds(worn, "everLamp") ? GEAR.everOil : 1),
+    oilSteps: B.oilSteps * (holds(worn, "undying") ? GEAR.undyingOil : holds(worn, "everLamp") ? GEAR.everOil : 1),
     ...effectsOf(worn),
     phantomBelow: has("charm") ? GEAR.charmPhantom : B.warnBelow,
     searchFear: !has("offering"),

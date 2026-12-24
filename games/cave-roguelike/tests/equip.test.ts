@@ -230,7 +230,7 @@ describe("火塘里换装和拼拆", () => {
 
 describe("旧存档升级到装备版", () => {
   const dir = new URL("./fixtures/saves/", import.meta.url);
-  const old = readdirSync(dir).filter((n) => /^story-v[123]-/.test(n));
+  const old = readdirSync(dir).filter((n) => /^story-v[1234]-/.test(n));
 
   const load = (name: string) => {
     const store = memory();

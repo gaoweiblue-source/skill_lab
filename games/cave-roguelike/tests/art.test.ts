@@ -206,7 +206,7 @@ describe("场景", () => {
       scene.paint(a, 0);
       scene.paint(b, 5000);
       expect(a.px).toEqual(b.px);
-      expect(Math.max(...a.px)).toBeLessThan(32);
+      expect(a.px.every((c) => c < 32)).toBe(true);
     }
   });
 });
