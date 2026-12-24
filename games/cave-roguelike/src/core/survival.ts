@@ -1,4 +1,5 @@
 import { BALANCE as B } from "../data/balance";
+import { BASE, type Rules } from "./rules";
 import type { Stats } from "./types";
 
 export interface StepContext {
@@ -11,22 +12,26 @@ export interface StepContext {
   layer: number;
   /** 洞窟的精神消耗倍率。 */
   gloom: number;
+  /** 不写就是肉鸽模式的常数。 */
+  rules?: Rules;
 }
 
 const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
 
 export function coefficients(ctx: StepContext) {
+  const { rules = BASE } = ctx;
   return {
-    cold: clamp((B.coldBelow - ctx.temp) / 10, 0, B.extremeMax),
-    heat: clamp((ctx.temp - B.hotAbove) / 10, 0, B.extremeMax),
-    fatigue: 1 + Math.min(ctx.sinceRest / B.fatigueSteps, 1),
-    burden: 1 + Math.max(0, ctx.load / B.maxWeight - B.freeLoadRatio) * B.loadSlope,
+    cold: clamp((B.coldBelow - ctx.temp) / 10, 0, B.extremeMax) * rules.weather,
+    heat: clamp((ctx.temp - B.hotAbove) / 10, 0, B.extremeMax) * rules.weather,
+    fatigue: 1 + Math.min(ctx.sinceRest / rules.fatigueSteps, 1),
+    burden: 1 + Math.max(0, ctx.load / B.maxWeight - rules.freeLoadRatio) * B.loadSlope,
   };
 }
 
 export function stepCost(ctx: StepContext): Stats {
   const { cold, heat, fatigue, burden } = coefficients(ctx);
   const { coldEffect: c, heatEffect: h, perStep } = B;
+  const { rules = BASE } = ctx;
   return {
     food: perStep.food * (1 + c.food * cold),
     water: perStep.water * (1 + h.water * heat),
@@ -34,9 +39,10 @@ export function stepCost(ctx: StepContext): Stats {
     spirit:
       perStep.spirit *
       ctx.gloom *
-      (ctx.lit ? 1 : B.darkSpirit) *
+      (ctx.lit ? 1 : rules.darkSpirit) *
       (1 + c.spirit * cold + h.spirit * heat) *
-      (1 + B.spiritPerLayer * (ctx.layer - 1)),
+      (1 + B.spiritPerLayer * (ctx.layer - 1)) *
+      rules.calm,
   };
 }
 

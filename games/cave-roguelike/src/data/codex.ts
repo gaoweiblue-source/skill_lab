@@ -1,8 +1,8 @@
 import { BEAST_KINDS, HAZARD_KINDS, type BeastKind, type HazardKind } from "./dangers";
-import type { ItemId } from "./items";
+import type { RogueItemId } from "./items";
 import { SITE_KINDS, type SiteKind } from "./sites";
 
-export type CodexId = Exclude<ItemId, "emptyBag"> | BeastKind | HazardKind | SiteKind;
+export type CodexId = Exclude<RogueItemId, "emptyBag"> | BeastKind | HazardKind | SiteKind;
 export type CodexSection = "gear" | "treasure" | "beast" | "hazard" | "site";
 
 export interface CodexEntry {

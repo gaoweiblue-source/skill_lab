@@ -1,0 +1,41 @@
+export const ATTR_IDS = ["leg", "body", "nerve", "craft"] as const;
+export type AttrId = (typeof ATTR_IDS)[number];
+export type Attrs = Record<AttrId, number>;
+
+export const ATTR_MAX = 4;
+export const NO_ATTRS: Attrs = { leg: 0, body: 0, nerve: 0, craft: 0 };
+
+/** 故事模式里属性和装备的数值。肉鸽模式不读这里。 */
+export const GEAR = {
+  /** 每级脚力：开始吃力的负重多几 kg，疲劳多走几步才加满。 */
+  legLoad: 1,
+  legFatigue: 15,
+  bodyWeather: 0.08,
+  nerveCalm: 0.06,
+  craftRest: 0.06,
+  /** 巧手每几级，帐篷每趟多用一次。 */
+  craftPerTent: 2,
+  strapLoad: 2.5,
+  minerSight: 5,
+  glowSight: 3,
+  glowDark: 1.8,
+  everOil: 2,
+  rigRockfall: 0.5,
+} as const;
+
+const percent = (n: number) => `${Math.round(n * 100)}%`;
+
+export interface AttrDef {
+  name: string;
+  /** 一句话说明它管什么。 */
+  about: string;
+  /** 某一级的实际效果。 */
+  effect: (level: number) => string;
+}
+
+export const ATTRS: Record<AttrId, AttrDef> = {
+  leg: { name: "脚力", about: "背得动，走得远", effect: (n) => `负重 ${12 + n * GEAR.legLoad} kg 起才吃力，疲劳积累慢 ${n * GEAR.legFatigue} 步` },
+  body: { name: "体质", about: "耐冷，耐热", effect: (n) => `冷热的额外消耗 -${percent(n * GEAR.bodyWeather)}` },
+  nerve: { name: "胆识", about: "不怕黑，不怕深", effect: (n) => `精神消耗 -${percent(n * GEAR.nerveCalm)}` },
+  craft: { name: "巧手", about: "会歇，会修", effect: (n) => `扎营恢复 +${percent(n * GEAR.craftRest)}${n >= GEAR.craftPerTent ? `，帐篷多用 ${Math.floor(n / GEAR.craftPerTent)} 次` : ""}` },
+};

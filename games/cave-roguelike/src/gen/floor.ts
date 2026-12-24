@@ -1,7 +1,7 @@
 import { at, CELLS, DIRS, distance, flood, inMap, MAP_H, MAP_W, pathTo, xOf, yOf } from "../core/grid";
 import type { Rng } from "../core/rng";
 import type { Beast, Floor, Hazard, Pile, Site, Tile } from "../core/types";
-import { CAVES, LAYERS, layerTemp, type CaveId } from "../data/caves";
+import { CAVES, rogueLayer, type CaveId, type LayerSpec } from "../data/caves";
 import { HAZARDS, VENT_CYCLE } from "../data/dangers";
 import type { ItemId } from "../data/items";
 import { SUPPLIES, type SiteKind } from "../data/sites";
@@ -79,7 +79,9 @@ function siteLoot(rng: Rng, kind: SiteKind, gem: ItemId): Site["loot"] {
   return [];
 }
 
-export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
+export const generateFloor = (rng: Rng, cave: CaveId, layer: number): Floor => buildFloor(rng, rogueLayer(cave, layer));
+
+export function buildFloor(rng: Rng, spec: LayerSpec): Floor {
   for (;;) {
     const region = largestRegion(carve(rng));
     if (region.length < MIN_OPEN) continue;
@@ -95,8 +97,8 @@ export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
     if (!goals.length) continue;
     const goal = rng.pick(goals);
 
-    const def = CAVES[cave];
-    const last = layer === LAYERS;
+    const { last } = spec;
+    const def = { ...CAVES[spec.cave], ...(spec.hazards && { hazards: spec.hazards }), ...(spec.beasts && { beasts: spec.beasts }), ...(spec.sites && { sites: spec.sites }) };
     const occupied = new Set([up, goal]);
     const free = region.filter((p) => p !== up && p !== goal);
     /** 随机取一个满足条件的空格；试几次都没有就放弃。 */
@@ -150,7 +152,7 @@ export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
 
     for (let i = rng.int(2, 4); i > 0; i--) piles.push({ pos: take()!, item: "crystal", count: 1 });
     if (rng.next() < LOOSE_SUPPLY) piles.push({ pos: take()!, item: rng.pick(SUPPLIES), count: 1 });
-    if (last) piles.push({ pos: goal, item: "relic", count: 1 });
+    if (last && spec.relic) piles.push({ pos: goal, item: "relic", count: 1 });
 
     const tiles: Tile[] = Array.from({ length: CELLS }, (_, p) => (open.has(p) ? "." : "#"));
     tiles[up] = "<";
@@ -159,7 +161,7 @@ export function generateFloor(rng: Rng, cave: CaveId, layer: number): Floor {
 
     return {
       tiles: tiles.join(""),
-      temps: temperatureField(rng, layerTemp(cave, layer)),
+      temps: temperatureField(rng, spec.temp),
       seen: new Array(CELLS).fill(0),
       up,
       down: last ? null : goal,

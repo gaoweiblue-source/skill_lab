@@ -2,12 +2,14 @@ import { BALANCE as B } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { ITEMS, type Bag, type ItemId } from "../data/items";
 import type { SiteKind } from "../data/sites";
-import { generateFloor } from "../gen/floor";
+import type { SpotId } from "../data/story";
 import { canPack, fits, withItem } from "./bag";
 import { beastAt, beastTooClose, endTurn, flare, pushThrough, triggerHazard } from "./dangers";
+import { makeFloor } from "./floors";
 import { at, DIRS, inMap, xOf, yOf } from "./grid";
-import { Rng } from "./rng";
+import { hasLamp, rulesOf } from "./rules";
 import { choose, siteHere } from "./sites";
+import { combine, spotHere, visit } from "./spots";
 import { applyStats, burnOil, canCamp, contextOf, feltTemp, floorOf, isClear, look, withFloor } from "./state";
 import { idleCost, stepCost } from "./survival";
 import { STATS, type Action, type GameEvent, type GameState, type Pile, type Reject, type Stats, type StepResult } from "./types";
@@ -15,19 +17,21 @@ import { USABLE, USE } from "./use";
 
 export * from "./state";
 
-/** 每层地图各用一个由种子推出的随机数，和玩家怎么走无关。 */
-const floorRng = (seed: number, layer: number): Rng => new Rng(Math.imul(seed ^ (layer * 0x9e3779b1), 0x85ebca6b));
-
 export function newGame(seed: number, cave: CaveId, bag: Bag, id = String(seed)): GameState {
   if (!canPack(bag)) throw new Error("背包超出限制");
-  const floor = generateFloor(floorRng(seed, 1), cave, 1);
+  return begin({ id, seed, cave, rng: seed | 0, bag });
+}
+
+/** 站在洞口的起始状态，两种模式共用。 */
+export function begin({ id, seed, cave, rng, bag, story }: Pick<GameState, "id" | "seed" | "cave" | "rng" | "bag" | "story">): GameState {
+  const floor = makeFloor({ seed, cave, story }, 1);
   const state: GameState = {
     id,
     seed,
     cave,
     status: "exploring",
     causes: [],
-    rng: seed | 0,
+    rng,
     layer: 1,
     floors: [floor],
     pos: floor.up,
@@ -43,6 +47,7 @@ export function newGame(seed: number, cave: CaveId, bag: Bag, id = String(seed))
     steps: 0,
     sinceRest: 0,
     camps: 0,
+    ...(story && { story }),
   };
   return look(state, []);
 }
@@ -83,7 +88,7 @@ function changeLayer(s: GameState, layer: number, events: GameEvent[]): GameStat
   let next: GameState = { ...withFloor(s, { fires: [], beasts }), phantoms: [] };
   const descending = layer > s.layer;
   if (layer > next.floors.length) {
-    next = { ...next, floors: [...next.floors, generateFloor(floorRng(next.seed, layer), next.cave, layer)] };
+    next = { ...next, floors: [...next.floors, makeFloor(next, layer)] };
   }
   const floor = next.floors[layer - 1];
   next = { ...next, layer, pos: descending ? floor.up : floor.down! };
@@ -94,6 +99,7 @@ function changeLayer(s: GameState, layer: number, events: GameEvent[]): GameStat
 export type Interaction =
   | { type: "pick"; item: ItemId; fits: boolean }
   | { type: "site"; kind: SiteKind }
+  | { type: "spot"; id: SpotId }
   | { type: "drink" | "fill"; left: number }
   | { type: "down" | "up" | "exit" };
 
@@ -112,6 +118,8 @@ export function interactionAt(s: GameState): Interaction | null {
   if (pile) return { type: "pick", item: pile.item, fits: fits(withItem(s.bag, pile.item, 1)) };
   const site = siteHere(s);
   if (site) return { type: "site", kind: site.kind };
+  const spot = spotHere(s);
+  if (spot) return { type: "spot", id: spot.id };
   const spring = floor.springs.find((p) => p.pos === s.pos);
   if (spring && spring.left > 0) {
     if (s.bag.emptyBag > 0 && fits(filledBag(s.bag, 1))) return { type: "fill", left: spring.left };
@@ -142,6 +150,7 @@ function interact(s: GameState, events: GameEvent[]): GameState | Reject {
       return idle(withFloor({ ...s, bag }, { piles }), events);
     }
     case "site":
+    case "spot":
       return "choose";
     case "fill":
     case "drink": {
@@ -201,28 +210,27 @@ export interface CampChoice {
   /** 睡袋和帐篷只能用一样。 */
   bedroll?: boolean;
   fire: boolean;
+  brick?: boolean;
 }
 
+/** 这次生火烧什么：默认烧柴，没柴或点名时烧苔蜡块。 */
+export const fuelOf = (s: GameState, brick = false): "wood" | "waxBrick" => (s.bag.waxBrick > 0 && (brick || s.bag.wood <= 0) ? "waxBrick" : "wood");
+
 /** 扎营对四要素的影响，界面预览和实际结算共用。 */
-export function campDelta(s: GameState, { tent, fire, bedroll = false }: CampChoice): Stats {
+export function campDelta(s: GameState, { tent, fire, bedroll = false, brick }: CampChoice): Stats {
   const c = B.camp;
+  const heat = fuelOf(s, brick) === "wood" ? c.fire : c.brick;
   const exposed = !tent && !bedroll && !fire && feltTemp(s) < c.exposedBelow;
-  return {
-    food: -c.cost.food,
-    water: -c.cost.water,
-    strength:
-      c.base.strength +
-      (tent ? c.tent.strength : 0) +
-      (bedroll ? c.bedroll.strength : 0) +
-      (fire ? c.fire.strength : 0) +
-      (exposed ? c.exposedStrength : 0),
-    spirit: c.base.spirit + (tent ? c.tent.spirit : 0) + (bedroll ? c.bedroll.spirit : 0) + (fire ? c.fire.spirit : 0),
-  };
+  const strength = c.base.strength + (tent ? c.tent.strength : 0) + (bedroll ? c.bedroll.strength : 0) + (fire ? heat.strength : 0) + (exposed ? c.exposedStrength : 0);
+  const spirit = c.base.spirit + (tent ? c.tent.spirit : 0) + (bedroll ? c.bedroll.spirit : 0) + (fire ? heat.spirit : 0);
+  const { rest } = rulesOf(s);
+  const boost = (n: number) => (n > 0 && rest !== 1 ? Math.round(n * rest) : n);
+  return { food: -c.cost.food, water: -c.cost.water, strength: boost(strength), spirit: boost(spirit) };
 }
 
 export const canPitch = (s: GameState): boolean => s.bag.tent > 0 && s.tentUses > 0;
 export const canUnroll = (s: GameState): boolean => s.bag.bedroll > 0 && s.bedrollUses > 0;
-export const canBurn = (s: GameState): boolean => s.bag.wood > 0 && s.bag.tinder > 0 && s.tinderUses > 0;
+export const canBurn = (s: GameState): boolean => (s.bag.wood > 0 || s.bag.waxBrick > 0) && s.bag.tinder > 0 && s.tinderUses > 0;
 
 /** 篝火生在旁边的空地上；四周都没空地才生在脚下。 */
 function fireSpot(s: GameState): number {
@@ -256,7 +264,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
     }
   }
   if (choice.fire) {
-    next = { ...next, tinderUses: next.tinderUses - 1, bag: withItem(next.bag, "wood", -1) };
+    next = { ...next, tinderUses: next.tinderUses - 1, bag: withItem(next.bag, fuelOf(s, choice.brick), -1) };
     if (next.tinderUses === 0) {
       next = { ...next, bag: withItem(next.bag, "tinder", -1) };
       events.push({ type: "wornOut", item: "tinder" });
@@ -267,7 +275,7 @@ function camp(s: GameState, choice: CampChoice, events: GameEvent[]): GameState 
 }
 
 function toggleLamp(s: GameState, events: GameEvent[]): GameState | Reject {
-  if (s.bag.lamp <= 0) return "noLamp";
+  if (!hasLamp(s.bag)) return "noLamp";
   if (!s.lampOn && s.lampFuel <= 0 && s.bag.oil <= 0) return "noOil";
   events.push({ type: "lamp", on: !s.lampOn });
   return look({ ...s, lampOn: !s.lampOn }, events);
@@ -292,6 +300,14 @@ function perform(s: GameState, action: Action, events: GameEvent[]): GameState |
       return camp(s, action, events);
     case "flare": {
       const next = flare(s, events);
+      return typeof next === "string" ? next : idle(next, events);
+    }
+    case "combine": {
+      const next = combine(s, action.a, action.b, events);
+      return typeof next === "string" ? next : idle(next, events);
+    }
+    case "visit": {
+      const next = visit(s, events);
       return typeof next === "string" ? next : idle(next, events);
     }
     case "choose": {
