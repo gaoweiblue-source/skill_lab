@@ -1,4 +1,3 @@
-import { recipeOf } from "../src/core/craft";
 import { begin, canCamp, floorOf, interactionAt, nearFire, step } from "../src/core/game";
 import { fits, withItem } from "../src/core/bag";
 import { depart, type Story } from "../src/core/journey";
@@ -6,15 +5,17 @@ import { DIRS, flood, pathTo, route } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
 import { canPass, spotHere, spotOpen } from "../src/core/spots";
 import { Rng } from "../src/core/rng";
-import type { Action, GameState } from "../src/core/types";
+import type { Action, GameState, Spot } from "../src/core/types";
 import type { Bag, ItemId } from "../src/data/items";
-import { CHAPTERS, SPOTS, type ChapterId } from "../src/data/story";
-import { RECIPES, type RecipeId } from "../src/data/recipes";
+import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotDef, type SpotId } from "../src/data/story";
+import { RECIPES, type Recipe, type RecipeId } from "../src/data/recipes";
 import { decide, type BotOptions } from "./bot";
 
 export interface StoryBotOptions extends BotOptions {
   /** 顺手拼哪些东西，按这个顺序试。 */
   craft?: readonly RecipeId[];
+  /** 去拿支线。 */
+  sides?: boolean;
 }
 
 /** 背包满了又缺主线材料时，按这个顺序丢。 */
@@ -22,42 +23,88 @@ const ROOM: readonly ItemId[] = ["emptyBag", "coin", "crystal", "fossil", "moss"
 const MAX_TURNS = 5000;
 export const CRAFTS: readonly RecipeId[] = ["grapple", "waxBrick", "strap", "rig", "lens", "minerLamp", "salve"];
 
-/** 手上有工具，或已经有的东西能当场拼出工具。 */
-const hasTool = (s: GameState) => canPass(s, SPOTS["pro-cliff"]);
+/** 还差哪些素材才能拼出 want，以及现在就能拼的下一步。 */
+export function planFor(have: Bag, want: ItemId): { missing: ItemId[]; next: Recipe | null } {
+  const bag = { ...have };
+  const missing: ItemId[] = [];
+  let next: Recipe | null = null;
+  const obtain = (item: ItemId): void => {
+    if (bag[item] > 0) return void bag[item]--;
+    const r = RECIPES.find((o) => o.id === item);
+    if (!r) return void missing.push(item);
+    const before = missing.length;
+    const ready = bag[r.a] > 0 && bag[r.b] > (r.a === r.b ? 1 : 0);
+    obtain(r.a);
+    obtain(r.b);
+    if (ready && before === missing.length) next ??= r;
+  };
+  obtain(want);
+  return { missing, next };
+}
 
-export function goalFor(s: GameState): number | undefined {
+/** 主路上还没过的第一道关卡。 */
+function gateLeft(s: GameState): SpotDef | undefined {
+  const { chapter, done } = s.story!;
+  return CHAPTERS[chapter].layers.flatMap((l) => l.spots).filter((o) => o.at === "goal" && SPOTS[o.id].needs && !done.includes(o.id)).map((o) => SPOTS[o.id])[0];
+}
+
+const canDo = (s: GameState, def: SpotDef) => canPass(s, def) && s.stats.strength > (def.effort ?? 0);
+
+export function goalFor(s: GameState, sides = false): number | undefined {
   const floor = floorOf(s);
   const { chapter } = s.story!;
+  const behind = (gate: SpotId, id: SpotId) => CHAPTERS[chapter].layers.some((l) => l.spots.some((p) => p.id === id && typeof p.at === "object" && "behind" in p.at && p.at.behind === gate));
+  // 同一格有几处时，只看轮到的那一处：侧室没凿开，就还拿不到里面的东西。
+  const front = (o: Spot) => floor.spots!.find((p) => p.pos === o.pos && spotOpen(s, p)) === o;
+  const side = sides ? floor.spots!.find((o) => sidesOf(chapter).some((id) => id === o.id || behind(o.id, id)) && front(o) && canDo(s, SPOTS[o.id])) : undefined;
+  if (side) return side.pos;
   if (s.bag[CHAPTERS[chapter].item] > 0) return floor.up;
+  // 走完的章节重返，只为更深处还没拿的支线。
+  if (s.story!.done.includes(CHAPTERS[chapter].goal)) {
+    const deeper = CHAPTERS[chapter].layers.slice(s.layer).some((l) => l.spots.some((o) => sidesOf(chapter).includes(o.id) && !s.story!.done.includes(o.id) && !s.bag[SPOTS[o.id].gives!]));
+    return sides && deeper ? floor.down! : floor.up;
+  }
   const target = floor.down ?? floor.spots!.find((o) => o.id === CHAPTERS[chapter].goal)!.pos;
-  const gate = floor.spots!.find((o) => o.pos === target && SPOTS[o.id].kind === "cliff");
-  if (!gate || !spotOpen(s, gate) || hasTool(s)) return target;
-  // 缺工具：先去捡看见过的麻绳和铁片，都没有就继续探路。
-  return floor.piles.find((p) => floor.seen[p.pos] && ((p.item === "rope" && !s.bag.rope) || (p.item === "iron" && !s.bag.iron)))?.pos;
+  const gate = floor.spots!.find((o) => o.pos === target && SPOTS[o.id].needs && spotOpen(s, o));
+  if (!gate || canPass(s, SPOTS[gate.id])) return target;
+  // 缺工具：先去捡看见过的材料，都没有就继续探路。
+  const { missing } = planFor(s.bag, SPOTS[gate.id].needs![0]);
+  return floor.piles.find((p) => floor.seen[p.pos] && missing.includes(p.item))?.pos;
 }
 
 /** 在普通机器人之上，会读字条、过关卡、拼东西、吃拼出来的食物。 */
 export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   const { bag, stats } = s;
   const spot = spotHere(s);
-  if (spot && canPass(s, SPOTS[spot.id])) return { type: "visit" };
-  const gated = CHAPTERS[s.story!.chapter].layers.some((l) => l.spots.some((o) => SPOTS[o.id].kind === "cliff" && !s.story!.done.includes(o.id)));
-  const lacks = gated && !hasTool(s);
+  if (spot && canDo(s, SPOTS[spot.id])) return { type: "visit" };
+  const gate = gateLeft(s);
+  const lacks = !!gate && !canPass(s, gate);
+  const plan = lacks ? planFor(bag, gate.needs![0]) : { missing: [], next: null };
+  const makes = (r: Recipe) => fits(withItem(withItem(withItem(bag, r.a, -1), r.b, -1), r.id, 1)) && (!r.hot || nearFire(floorOf(s), s.pos));
   if (canCamp(s)) {
-    // 过断崖的工具没到手前，麻绳和铁片不挪作他用。
-    for (const id of lacks ? (["grapple"] as const) : (opts.craft ?? CRAFTS)) {
+    if (plan.next && makes(plan.next)) return { type: "combine", a: plan.next.a, b: plan.next.b };
+    // 过关卡的工具没到手前，材料不挪作他用。
+    for (const id of lacks ? [] : (opts.craft ?? CRAFTS)) {
       const r = RECIPES.find((o) => o.id === id)!;
-      if (bag[r.a] > 0 && bag[r.b] > 0 && recipeOf(r.a, r.b) && !(id === "grapple" && !lacks) && !(id === "salve" && bag.herb < 2) && fits(withItem(withItem(withItem(bag, r.a, -1), r.b, -1), id, 1)) && (!r.hot || nearFire(floorOf(s), s.pos))) return { type: "combine", a: r.a, b: r.b };
+      if (id === "grapple" || (id === "salve" && bag.herb < 2)) continue;
+      if (bag[r.a] > 0 && bag[r.b] > (r.a === r.b ? 1 : 0) && makes(r)) return { type: "combine", a: r.a, b: r.b };
     }
   }
-  const need = (item: ItemId) => lacks && (item === "rope" || item === "iron") && bag[item] === 0;
+  const need = (item: ItemId) => plan.missing.includes(item);
   const here = interactionAt(s);
-  if (here?.type === "pick" && !here.fits && need(here.item)) return { type: "drop", item: ROOM.find((id) => bag[id] > 0)! };
+  if (here?.type === "pick" && !here.fits && need(here.item)) return { type: "drop", item: ROOM.find((id) => bag[id] > 0 && !gate!.needs!.some((tool) => partsIn(tool).includes(id)))! };
   if (stats.strength <= 45 && bag.salve > 0) return { type: "use", item: "salve" };
   if (stats.food <= 60 && bag.stew > 0) return { type: "use", item: "stew" };
   if (stats.food <= 65 && bag.soup > 0) return { type: "use", item: "soup" };
-  const notes = floorOf(s).spots!.filter((o) => floorOf(s).seen[o.pos] && spotOpen(s, o) && canPass(s, SPOTS[o.id]) && !SPOTS[o.id].gives && s.bag[CHAPTERS[s.story!.chapter].item] === 0);
-  return decide(s, { loot: true, ...opts, need, goal: (now) => nearest(now, notes.map((o) => o.pos)) ?? goalFor(now) });
+  if (stats.water <= 60 && bag.coldWater > 0) return { type: "use", item: "coldWater" };
+  const notes = floorOf(s).spots!.filter((o) => floorOf(s).seen[o.pos] && spotOpen(s, o) && canDo(s, SPOTS[o.id]) && !SPOTS[o.id].gives && s.bag[CHAPTERS[s.story!.chapter].item] === 0);
+  return decide(s, { loot: true, ...opts, need, goal: (now) => nearest(now, notes.map((o) => o.pos)) ?? goalFor(now, opts.sides) });
+}
+
+/** 拼出它要用到的全部原料，连中间的也算。 */
+function partsIn(item: ItemId): ItemId[] {
+  const r = RECIPES.find((o) => o.id === item);
+  return r ? [r.a, r.b, ...partsIn(r.a), ...partsIn(r.b)] : [];
 }
 
 function nearest(s: GameState, cells: number[]): number | undefined {

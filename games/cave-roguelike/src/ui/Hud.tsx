@@ -57,6 +57,10 @@ const EXTRA: typeof QUICK = [
   { key: "6", item: "salve", label: "抹药膏" },
   { key: "7", item: "soup", label: "喝热菌汤" },
   { key: "8", item: "stew", label: "吃炖锅" },
+  { key: "9", item: "coldWater", label: "喝冰镇水" },
+  { key: "0", item: "clearTea", label: "喝清心茶" },
+  { key: "T", item: "smoke", label: "点熏包" },
+  { key: "G", item: "incense", label: "点安魂香" },
 ];
 
 function Stats({ run }: { run: GameState }) {

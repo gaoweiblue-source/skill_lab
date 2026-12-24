@@ -3,13 +3,14 @@ import { STANDARD_PACK, type Bag } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { ATTR_IDS, ATTR_MAX, type Attrs } from "../src/data/story-rules";
 import { playAnywhere, playStory, type StoryPlay } from "./story-bot";
+import { ECHO_PACK, HOT_PACK, ICE_PACK, storyAt } from "./story-packs";
 
 const games = Number(process.argv[2] ?? 1000);
 /** 固定地图上模拟人的失误：每回合有 6% 的机会走岔一步。 */
 const CLUMSY = 0.06;
 
 const attrs = (patch: Partial<Attrs>): Attrs => ({ leg: 0, body: 0, nerve: 0, craft: 0, ...patch });
-const NIGHT_PACK: Bag = { ...STANDARD_PACK, wood: 3, oil: 4, ration: 3, water: 3, grapple: 1 };
+const MAXED = attrs(Object.fromEntries(ATTR_IDS.map((id) => [id, ATTR_MAX])));
 /** 打完序章的样子：1 点属性，仓库里有钩绳。 */
 const AFTER_PROLOGUE: Story = { ...NEW_STORY, cleared: ["prologue"], points: 1, stash: { grapple: 1 } };
 
@@ -30,10 +31,29 @@ function report(title: string, chapter: ChapterId, story: Story, bag: Bag) {
   console.log(`    随机地图\t${survival(chapter, (n) => playAnywhere(story, chapter, bag, n, opts(n)))}`);
 }
 
-console.log(`序章（每组 ${games} 局）`);
-report("标准包", "prologue", NEW_STORY, STANDARD_PACK);
-console.log(`第一章（每组 ${games} 局）`);
-report("不加点，守夜包加钩绳", "echo", AFTER_PROLOGUE, NIGHT_PACK);
-for (const id of ATTR_IDS) report(`1 点${{ leg: "脚力", body: "体质", nerve: "胆识", craft: "巧手" }[id]}，守夜包加钩绳`, "echo", { ...AFTER_PROLOGUE, attrs: attrs({ [id]: 1 }) }, NIGHT_PACK);
-report("1 点胆识，标准包加钩绳", "echo", { ...AFTER_PROLOGUE, attrs: attrs({ nerve: 1 }) }, { ...STANDARD_PACK, grapple: 1 });
-report("四项全满（实际达不到），守夜包加钩绳", "echo", { ...AFTER_PROLOGUE, points: 16, attrs: attrs(Object.fromEntries(ATTR_IDS.map((id) => [id, ATTR_MAX]))) }, NIGHT_PACK);
+const only = process.argv[3]?.split(",");
+const want = (chapter: ChapterId) => !only || only.includes(chapter);
+
+if (want("prologue")) {
+  console.log(`序章（每组 ${games} 局）`);
+  report("标准包", "prologue", NEW_STORY, STANDARD_PACK);
+}
+if (want("echo")) {
+  console.log(`第一章（每组 ${games} 局）`);
+  report("不加点，守夜包加钩绳", "echo", AFTER_PROLOGUE, ECHO_PACK);
+  for (const id of ATTR_IDS) report(`1 点${{ leg: "脚力", body: "体质", nerve: "胆识", craft: "巧手" }[id]}，守夜包加钩绳`, "echo", { ...AFTER_PROLOGUE, attrs: attrs({ [id]: 1 }) }, ECHO_PACK);
+  report("1 点胆识，标准包加钩绳", "echo", storyAt("echo"), { ...STANDARD_PACK, grapple: 1 });
+  report("四项全满（实际达不到），守夜包加钩绳", "echo", { ...AFTER_PROLOGUE, points: 16, attrs: MAXED }, ECHO_PACK);
+}
+for (const [chapter, name, pack, wear] of [
+  ["ice", "第二章", ICE_PACK, "cloak"],
+  ["hot", "第三章", HOT_PACK, "mantle"],
+] as const) {
+  if (!want(chapter)) continue;
+  const story = storyAt(chapter);
+  console.log(`${name}（每组 ${games} 局）`);
+  report("预期属性，合适的包", chapter, story, pack);
+  report("不加点", chapter, { ...story, attrs: attrs({}) }, pack);
+  report("预期属性，不带对应衣物", chapter, story, { ...pack, [wear]: 0 });
+  report("四项全满（实际达不到）", chapter, { ...story, points: 16, attrs: MAXED }, pack);
+}

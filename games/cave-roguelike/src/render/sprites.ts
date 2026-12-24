@@ -140,6 +140,13 @@ export const HERO_ART: Record<Facing, HeroFrames> = (() => {
   return { down: upright(HEAD.down, TORSO.down), up: upright(HEAD.up, TORSO.up), right, left: flip(right) };
 })();
 
+/** 跟在后面的鲁大：灰帽子、大胡子、旧皮袄。 */
+export const LUDA_ART: Record<Facing, HeroFrames> = (() => {
+  const dress = (a: Art): Art => recolor(a, { y: "g", Y: "W", w: "W", o: "G", e: "3", E: "2", r: "W", t: "3", 4: "W", 3: "2" });
+  const frames = (f: HeroFrames): HeroFrames => ({ idle: f.idle.map(dress), walk: f.walk.map(dress) });
+  return { up: frames(HERO_ART.up), down: frames(HERO_ART.down), left: frames(HERO_ART.left), right: frames(HERO_ART.right) };
+})();
+
 /** 坐在火边，标题画面用。 */
 export const SEATED_ART = stack(
   BLANK,

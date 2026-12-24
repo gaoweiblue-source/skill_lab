@@ -14,8 +14,8 @@ import { flickerAt, lightMap, shade, type LightMap } from "./light";
 import { hash } from "./noise";
 import { DARKER, ink, LIGHT, VOID, WHITE } from "./palette";
 import { Frame } from "./raster";
-import { BAT_ART, BAT_SPOTS, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
-import { SPOT_ART } from "./story-art";
+import { BAT_ART, BAT_SPOTS, CRAWLER_ART, EYES_ART, FALLEN_ART, FIRE_ART, HERO_ART, LANTERN_ART, LUDA_ART, NOTICE_ART, SITE_ART, SPRING_ART, type Facing } from "./sprites";
+import { SPOT_ART, TAKEN_ART } from "./story-art";
 import { paintTerrain, TILE } from "./terrain";
 
 /** 走一格的动画时长，也是按住方向键时的行走速度。 */
@@ -42,6 +42,8 @@ export class Scene {
   private facing: Facing = "down";
   private from = 0;
   private beastsFrom: number[] = [];
+  /** 同伴走在后面一格：他从哪来、现在在哪。 */
+  private friend = { from: 0, at: 0 };
   private turnedAt = -Infinity;
   private movedAt = -Infinity;
   private strides = 0;
@@ -55,6 +57,7 @@ export class Scene {
     const sameFloor = prev?.id === state.id && prev.layer === state.layer;
     if (!sameFloor) {
       this.from = state.pos;
+      this.friend = { from: state.pos, at: state.pos };
       this.facing = "down";
       this.movedAt = -Infinity;
     } else if (prev.pos !== state.pos) {
@@ -62,6 +65,7 @@ export class Scene {
       const dy = yOf(state.pos) - yOf(prev.pos);
       this.facing = dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
       this.from = prev.pos;
+      this.friend = { from: this.friend.at, at: prev.pos };
       this.movedAt = now;
       this.strides++;
     }
@@ -123,11 +127,11 @@ export class Scene {
       const speed = s.kind === "voice" ? 700 : 260;
       frame.draw(frames[open ? beat(speed, frames.length) : 0], sx(s.pos), sy(s.pos), false, open ? undefined : DARKER);
     }
-    // 同一格先画后面的：断崖没过去之前，看不清对面的营地。
+    // 同一格先画后面的：关卡没过去之前，看不清后面有什么；过去以后关卡就不画了。
     for (const o of [...(floor.spots ?? [])].reverse()) {
       const open = spotOpen(state, o);
-      if (!open && SPOTS[o.id].kind === "cliff") continue;
-      frame.draw(SPOT_ART[o.id], sx(o.pos), sy(o.pos) - (o.id === "lost" ? beat(450, 2) : 0), false, open || SPOTS[o.id].gives ? undefined : DARKER);
+      if (!open && SPOTS[o.id].needs) continue;
+      frame.draw((!open && TAKEN_ART[o.id]) || SPOT_ART[o.id], sx(o.pos), sy(o.pos) - (o.id === "lost" ? beat(450, 2) : 0), false, open || SPOTS[o.id].gives ? undefined : DARKER);
       if (open && !still) glint(frame, sx(o.pos) + 3, sy(o.pos) + 2, time + o.pos * 370);
     }
     state.phantoms.forEach((p, i) => {
@@ -156,7 +160,14 @@ export class Scene {
     });
     const drawHero = (swap?: Uint8Array) => this.paintHero(frame, state, heroX - camera.x, heroY - camera.y, t, beat(620, 2), hurtFor, swap);
     // 站得低的后画，挡住高处的。
-    const actors = [...beasts.map((o) => ({ y: o.y, draw: () => paintBeast(frame, o.b, o.x, o.y, o.flip, o.moving, time) })), { y: heroY - camera.y, draw: () => drawHero() }];
+    const actors = [...beasts.map((o) => ({ y: o.y, draw: () => paintBeast(frame, o.b, o.x, o.y, o.flip, o.moving, floor.hushed ? 0 : time) })), { y: heroY - camera.y, draw: () => drawHero() }];
+    const { friend } = this;
+    if (state.bag.luda > 0 && friend.at !== state.pos) {
+      const x = lerp(xOf(friend.from), xOf(friend.at), t) - camera.x;
+      const y = lerp(yOf(friend.from), yOf(friend.at), t) - camera.y;
+      const way = this.facing;
+      actors.push({ y: y - 1, draw: () => this.paintFriend(frame, x, y, way, t, beat(700, 2)) });
+    }
     for (const actor of actors.sort((a, b) => a.y - b.y)) actor.draw();
     if (this.hurtBy?.kind === "rockfall" && hurtFor < FALL_MS) paintFallingRocks(frame, heroX - camera.x, heroY - camera.y, hurtFor / FALL_MS);
     if (this.hurtBy?.kind === "thinIce" && hurtFor < FALL_MS) paintSplash(frame, heroX - camera.x, heroY - camera.y, hurtFor / FALL_MS);
@@ -168,6 +179,12 @@ export class Scene {
     shade(frame, light, camera.x, camera.y, heroX, heroY, flicker);
     if (!light.lit) drawHero(LIGHT.keen);
     for (const { b, x, y, flip } of beasts) paintSigns(frame, b, x, y, flip, light.visible.has(b.pos), time);
+  }
+
+  private paintFriend(frame: Frame, x: number, y: number, facing: Facing, t: number, breath: number): void {
+    frame.darken(x + 3, y + 14, 10, 2);
+    const { idle, walk } = LUDA_ART[facing];
+    frame.draw(t < 1 ? walk[(this.strides % 2) * 2 + (t < 0.55 ? 0 : 1)] : idle[breath], x, y);
   }
 
   private paintHero(frame: Frame, state: GameState, x: number, y: number, t: number, breath: number, hurtFor: number, night?: Uint8Array): void {

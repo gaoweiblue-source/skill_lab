@@ -1,7 +1,7 @@
 import type { ItemId } from "./items";
 
 /** 名字会写进存档，发布后不能改。 */
-export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp"] as const;
+export const RECIPE_IDS = ["grapple", "strap", "lens", "glowBag", "waxBrick", "salve", "tea", "soup", "rig", "minerLamp", "stew", "everLamp", "cloak", "pick", "warmTent", "charm", "offering", "smoke", "coldWater", "mantle", "blast", "incense", "clearTea"] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
 export interface Recipe {
@@ -11,9 +11,11 @@ export interface Recipe {
   b: ItemId;
   /** 要在篝火旁，或回火塘拼。 */
   hot?: boolean;
+  /** 拼之前要说清楚的事。 */
+  note?: string;
 }
 
-/** 第一阶段的 12 个配方。成品不会比两件原料加起来更重。 */
+/** 成品不会比两件原料加起来更重。 */
 export const RECIPES: readonly Recipe[] = [
   { id: "grapple", a: "rope", b: "iron" },
   { id: "strap", a: "hide", b: "rope" },
@@ -27,6 +29,17 @@ export const RECIPES: readonly Recipe[] = [
   { id: "minerLamp", a: "lamp", b: "lens" },
   { id: "stew", a: "soup", b: "herb", hot: true },
   { id: "everLamp", a: "minerLamp", b: "glowBag" },
+  { id: "cloak", a: "hide", b: "hide" },
+  { id: "pick", a: "fossil", b: "iron" },
+  { id: "warmTent", a: "tent", b: "hide" },
+  { id: "charm", a: "coin", b: "crystal" },
+  { id: "offering", a: "coin", b: "rope" },
+  { id: "smoke", a: "sulfur", b: "moss" },
+  { id: "coldWater", a: "water", b: "pearl" },
+  { id: "mantle", a: "cloak", b: "fossil", note: "改成披风以后，就不能再当斗篷御寒了。" },
+  { id: "blast", a: "smoke", b: "iron" },
+  { id: "incense", a: "smoke", b: "offering" },
+  { id: "clearTea", a: "tea", b: "pearl" },
 ];
 
 /** 线索里怎么形容另一半原料，不直接说名字。 */
@@ -48,19 +61,32 @@ export const TRAITS: Partial<Record<ItemId, string>> = {
   soup: "热腾腾",
   minerLamp: "照得很远",
   glowBag: "不用油也亮",
+  fossil: "比铁还硬",
+  coin: "前人留下来",
+  sulfur: "呛鼻子",
+  pearl: "凉得扎手",
+  tent: "能遮风",
+  water: "能解渴",
+  cloak: "能披在身上",
+  smoke: "一点就冒烟",
+  offering: "能告慰亡者",
+  tea: "又苦又提神",
 };
 
 /** 故事里各样东西的归类，决定失败时丢什么。 */
-export type Kind = "supply" | "raw" | "made" | "gear" | "key";
+/** friend 是跟着你走的人：倒下时自己退回去等，不会掉在包里。 */
+export type Kind = "supply" | "raw" | "made" | "gear" | "key" | "friend";
 
 /** 火塘不限量供应的基础物资。 */
 export const SUPPLY_IDS = ["tent", "lamp", "oil", "tinder", "wood", "ration", "water", "herb"] as const satisfies readonly ItemId[];
 
 const KINDS: Partial<Record<ItemId, Kind>> = {
   ...Object.fromEntries([...SUPPLY_IDS, "emptyBag"].map((id) => [id, "supply"])),
-  ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew"].map((id) => [id, "made"])),
-  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll"].map((id) => [id, "gear"])),
-  notebook: "key",
-  rubbing: "key",
+  ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew", "smoke", "blast", "incense", "coldWater", "clearTea"].map((id) => [id, "made"])),
+  ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering"].map((id) => [id, "gear"])),
+  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp"].map((id) => [id, "key"])),
+  luda: "friend",
 };
 export const kindOf = (id: ItemId): Kind => KINDS[id] ?? "raw";
+/** 剧情要用的，不进仓库，也不能丢。 */
+export const isPlot = (id: ItemId): boolean => kindOf(id) === "key" || kindOf(id) === "friend";

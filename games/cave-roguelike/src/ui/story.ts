@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { allot, canTake, combineAtHub, currentChapter, depart, nextScene, NEW_STORY, reportOf, trimPack, type Report, type Story } from "../core/journey";
+import { allot, canTake, combineAtHub, currentChapter, depart, hear, nextScene, NEW_STORY, reportOf, splitAtHub, trimPack, type Report, type Story } from "../core/journey";
 import type { GameState } from "../core/types";
 import type { Bag, ItemId } from "../data/items";
-import type { ChapterId, SceneId } from "../data/story";
+import type { SceneId } from "../data/scenes";
+import type { ChapterId } from "../data/story";
 import type { AttrId } from "../data/story-rules";
 import { eraseStory, finishTrip, loadStory, saveStory, saveTrip, type StoryIssue } from "../save/story";
 
@@ -33,8 +34,11 @@ interface StoryUi {
   allot: (id: AttrId, delta: 1 | -1) => void;
   /** 拼成了返回 true。 */
   combine: (a: ItemId, b: ItemId) => boolean;
+  /** 请鲁大拆开一件；拆成了返回 true。 */
+  split: (item: ItemId) => boolean;
   play: (id: SceneId) => void;
-  endScene: () => void;
+  /** picked：对话里选了哪一样。 */
+  endScene: (picked?: string) => void;
   /** 备好包出发；已经有一趟没走完时返回 null。 */
   leave: () => GameState | null;
   settle: (run: GameState) => void;
@@ -55,6 +59,18 @@ export const useStory = create<StoryUi>()((set, get) => {
     const story = edit(base);
     if (story === base) return;
     set({ story, notice: saveStory(storage, story) ? null : "浏览器不允许保存，关掉页面后故事进度会丢。" });
+  };
+
+  /** 动了仓库里的东西，备包的选择也要跟着修。改成了返回 true。 */
+  const atHub = (edit: (story: Story) => Story): boolean => {
+    let done = false;
+    change((s) => {
+      const next = edit(s);
+      done = next !== s;
+      return next;
+    });
+    if (done) set({ pack: trimPack(get().story, get().pack) });
+    return done;
   };
 
   return {
@@ -82,23 +98,20 @@ export const useStory = create<StoryUi>()((set, get) => {
       change((s) => ({ ...s, pack }));
     },
     allot: (id, delta) => change((s) => allot(s, id, delta)),
-    combine: (a, b) => {
-      let done = false;
-      change((s) => {
-        const result = combineAtHub(s, a, b);
-        if (typeof result === "string") return s;
-        done = true;
-        return result.story;
-      });
-      if (done) set({ pack: trimPack(get().story, get().pack) });
-      return done;
-    },
+    combine: (a, b) => atHub((s) => {
+      const result = combineAtHub(s, a, b);
+      return typeof result === "string" ? s : result.story;
+    }),
+    split: (item) => atHub((s) => {
+      const result = splitAtHub(s, item);
+      return typeof result === "string" ? s : result;
+    }),
     play: (id) => set({ scene: { id, replay: true } }),
-    endScene: () => {
+    endScene: (picked) => {
       const { scene } = get();
       if (!scene) return;
       if (scene.replay) return set({ scene: null });
-      change((s) => (s.scenes.includes(scene.id) ? s : { ...s, scenes: [...s.scenes, scene.id] }));
+      change((s) => hear(s, scene.id, picked));
       const id = nextScene(get().story);
       set({ scene: id && id !== scene.id ? { id, replay: false } : null });
     },

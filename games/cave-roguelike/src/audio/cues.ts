@@ -6,13 +6,14 @@ import { BALANCE } from "../data/balance";
 import type { CaveId } from "../data/caves";
 import { VENT_ERUPTS, VENT_WARNING, type BeastKind, type HazardKind } from "../data/dangers";
 import { LOOT_IDS, type ItemId } from "../data/items";
-import { SPOTS } from "../data/story";
+import { SPOTS, type SpotKind } from "../data/story";
 import type { Cue } from "./engine";
 import type { AmbienceId, SoundId } from "./sounds";
 
 const STEPS: Record<CaveId, SoundId> = { limestone: "stepLimestone", ice: "stepIce", hot: "stepHot" };
 const HURTS: Record<HazardKind | BeastKind, SoundId> = { rockfall: "rockfall", thinIce: "iceBreak", vent: "steam", crawler: "bite", bats: "bats" };
-const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb", salve: "herb", soup: "drink", stew: "eat" };
+const USES: Partial<Record<ItemId, SoundId>> = { ration: "eat", jerky: "eat", tea: "drink", water: "drink", herb: "herb", salve: "herb", soup: "drink", stew: "eat", coldWater: "drink", clearTea: "drink" };
+const GATES: Partial<Record<SpotKind, SoundId>> = { cliff: "hook", ice: "chip", room: "chip", rubble: "blast" };
 /** 听得见喷口和野兽的距离，格。 */
 const EARSHOT = 7;
 
@@ -71,7 +72,11 @@ function soundOf(event: GameEvent): SoundId | null {
     case "spotSeen":
       return "found";
     case "visited":
-      return SPOTS[event.id].gives ? "relic" : SPOTS[event.id].kind === "cliff" ? "hook" : event.learned ? "treasure" : "page";
+      return SPOTS[event.id].gives ? "relic" : (GATES[SPOTS[event.id].kind] ?? (event.learned ? "treasure" : "page"));
+    case "smoked":
+      return "smoke";
+    case "hushed":
+      return "hush";
     case "recovered":
       return "treasure";
     case "wornOut":
@@ -96,7 +101,7 @@ export function cuesOf(prev: GameState, next: GameState, events: readonly GameEv
     const ending = event.type === "died" || event.type === "escaped";
     if (id) add(id, 1, ending ? 0.5 : climbed ? 0.5 : id === "found" || id === "warning" ? 0.08 : 0);
   }
-  if (events.some((e) => e.type === "flared")) add("yelp", 0.8);
+  if (events.some((e) => e.type === "flared" || e.type === "smoked")) add("yelp", 0.8);
   if (next === prev || next.status !== "exploring") return cues;
 
   const floor = floorOf(next);

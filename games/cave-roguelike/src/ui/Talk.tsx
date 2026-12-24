@@ -1,18 +1,28 @@
 import { useEffect, useState } from "react";
-import { SPEAKERS, type Line } from "../data/story";
+import { SCENES, SPEAKERS, type Line, type Option, type SceneId } from "../data/scenes";
 import { PORTRAITS } from "../render/story-art";
 import { spriteUrl } from "../render/sprite-url";
 
-/** 底部的对话框。点哪里都是继续，随时能跳过。 */
-export function Talk({ lines, onDone }: { lines: readonly Line[]; onDone: () => void }) {
+/** 底部的对话框。点哪里都是继续，随时能跳过；有选择的地方，跳过会停下来等玩家选。chosen：重看时直接放当时选的那一段。 */
+export function Talk({ id, chosen, onDone }: { id: SceneId; chosen?: string; onDone: (picked?: string) => void }) {
+  const { lines: opening, choice } = SCENES[id];
+  const [picked, setPicked] = useState<Option | undefined>(() => choice?.options.find((o) => o.id === chosen));
   const [page, setPage] = useState(0);
+  const lines: readonly Line[] = picked ? [...opening, ...picked.lines, ...choice!.coda] : opening;
   const [who, text] = lines[page];
-  const next = () => (page + 1 < lines.length ? setPage(page + 1) : onDone());
+  const last = page + 1 >= lines.length;
+  const asking = last && !!choice && !picked;
+  const next = () => (asking ? undefined : last ? onDone(picked?.id) : setPage(page + 1));
+  const skip = () => (choice && !picked ? setPage(lines.length - 1) : onDone(picked?.id));
+  const pick = (o: Option) => {
+    setPicked(o);
+    setPage(page + 1);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.code === "Escape") onDone();
+      if (e.code === "Escape") skip();
       else if (e.code === "KeyE") next();
     };
     window.addEventListener("keydown", onKey);
@@ -26,15 +36,26 @@ export function Talk({ lines, onDone }: { lines: readonly Line[]; onDone: () => 
         <div className="words" aria-live="polite" onClick={next}>
           {SPEAKERS[who] && <b>{SPEAKERS[who]}</b>}
           <p>{text}</p>
+          {asking && <p className="hot">{choice.ask}</p>}
         </div>
         <div className="row end">
           <span className="dim">
             {page + 1}/{lines.length}
           </span>
-          <button onClick={onDone}>跳过</button>
-          <button className="primary" key={page} autoFocus onClick={next}>
-            {page + 1 < lines.length ? "继续" : "好"}
-          </button>
+          {asking ? (
+            choice.options.map((o) => (
+              <button key={o.id} onClick={() => pick(o)}>
+                {o.label}
+              </button>
+            ))
+          ) : (
+            <>
+              <button onClick={skip}>跳过</button>
+              <button className="primary" key={page} autoFocus onClick={next}>
+                {last ? "好" : "继续"}
+              </button>
+            </>
+          )}
         </div>
       </section>
     </div>

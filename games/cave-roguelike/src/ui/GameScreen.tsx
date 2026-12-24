@@ -20,9 +20,9 @@ const MOVES: Record<string, [number, number]> = {
 };
 
 const PANEL_KEYS: Record<string, Panel> = { KeyC: "camp", KeyB: "bag", KeyH: "help", KeyJ: "codex", Escape: "menu" };
-const USE_KEYS: Record<string, ItemId> = { Digit1: "ration", Digit2: "water", Digit3: "herb", Digit4: "tea", Digit5: "jerky", Digit6: "salve", Digit7: "soup", Digit8: "stew" };
+const USE_KEYS: Record<string, ItemId> = { Digit1: "ration", Digit2: "water", Digit3: "herb", Digit4: "tea", Digit5: "jerky", Digit6: "salve", Digit7: "soup", Digit8: "stew", Digit9: "coldWater", Digit0: "clearTea", KeyT: "smoke", KeyG: "incense" };
 
-const STORY_ONLY: readonly ItemId[] = ["salve", "soup", "stew"];
+const STORY_ONLY: readonly ItemId[] = ["salve", "soup", "stew", "coldWater", "clearTea", "smoke", "incense"];
 
 function useKeyboard() {
   useEffect(() => {

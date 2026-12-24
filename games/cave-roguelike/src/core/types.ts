@@ -92,6 +92,8 @@ export interface Floor {
   sites: Site[];
   /** 只有故事模式有。 */
   spots?: Spot[];
+  /** 点过安魂香，野兽都睡着了。只有故事模式有。 */
+  hushed?: boolean;
 }
 
 export interface GameState {
@@ -158,7 +160,8 @@ export type Reject =
   | "tooWeak"
   | "noBlend"
   | "needFire"
-  | "needTool";
+  | "needTool"
+  | "plotItem";
 
 export type GameEvent =
   | { type: "rejected"; reason: Reject }
@@ -191,7 +194,9 @@ export type GameEvent =
   | { type: "combined"; a: ItemId; b: ItemId; item: ItemId; first: boolean }
   | { type: "spotSeen"; id: SpotId }
   | { type: "visited"; id: SpotId; learned: RecipeId | null }
-  | { type: "recovered"; items: Partial<Bag> };
+  | { type: "recovered"; items: Partial<Bag> }
+  | { type: "smoked"; count: number }
+  | { type: "hushed" };
 
 export interface StepResult {
   state: GameState;

@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
 import { bagCells, bagScore, bagSlots, bagWeight } from "../core/bag";
 import { campDelta, canBurn, fuelOf, canCamp, canPitch, canUnroll } from "../core/game";
-import { USABLE } from "../core/use";
+import { canUse } from "../core/use";
 import { beastTooClose } from "../core/dangers";
-import { canAfford, optionsLeft, siteHere } from "../core/sites";
+import { canAfford, effectOf, optionsLeft, siteHere } from "../core/sites";
 import { STATS, type GameState } from "../core/types";
 import { BALANCE } from "../data/balance";
 import { CAVES } from "../data/caves";
 import { ITEMS, LOOT_IDS, type ItemId } from "../data/items";
+import { isPlot } from "../data/recipes";
 import { SITES } from "../data/sites";
 import { formatSeed } from "../core/seed";
 import { Codex } from "./Codex";
@@ -27,7 +28,7 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
   const [picked, setPicked] = useState<ItemId | null>(null);
   const item = picked && run.bag[picked] > 0 ? picked : null;
   const mate = item && bagCells(run.bag).find((c) => c.items.includes(item) && c.items.some((i) => i !== item))?.items.find((i) => i !== item);
-  const uses = item === "tent" ? run.tentUses : item === "bedroll" ? run.bedrollUses : item === "tinder" ? run.tinderUses : null;
+  const uses = item === "tent" || item === "warmTent" ? run.tentUses : item === "bedroll" ? run.bedrollUses : item === "tinder" ? run.tinderUses : null;
   return (
     <Dialog title="背包" onClose={close}>
       <BagGrid story={!!run.story} bag={run.bag} selected={item} onSelect={setPicked} />
@@ -47,12 +48,12 @@ function BagPanel({ run, close }: { run: GameState; close: () => void }) {
               <small>{mate ? `再点一下这格，换成${ITEMS[mate].name}` : describeItem(item, !!run.story)}</small>
             </div>
             <div className="row">
-              {USABLE[item] && (
+              {canUse(item) && (
                 <button className="primary" onClick={() => act({ type: "use", item })}>
                   使用
                 </button>
               )}
-              <button disabled={!canCamp(run)} onClick={() => act({ type: "drop", item })}>
+              <button disabled={!canCamp(run) || isPlot(item)} onClick={() => act({ type: "drop", item })}>
                 丢下
               </button>
             </div>
@@ -83,7 +84,7 @@ function CampPanel({ run, close }: { run: GameState; close: () => void }) {
     <Dialog title="扎营" onClose={close}>
       <div className="row choices">
         <button aria-pressed={tent} className={tent ? "on" : ""} disabled={!canPitch(run)} onClick={() => (setTent(!tent), setBedroll(false))}>
-          <ItemIcon item="tent" /> 帐篷（{canPitch(run) ? `剩 ${run.tentUses} 次` : "没有"}）
+          <ItemIcon item={run.bag.warmTent ? "warmTent" : "tent"} /> {run.bag.warmTent ? "双层帐" : "帐篷"}（{canPitch(run) ? `剩 ${run.tentUses} 次` : run.bag.warmTent ? "这趟用完了" : "没有"}）
         </button>
         {run.bag.bedroll > 0 && (
           <button aria-pressed={bedroll} className={bedroll ? "on" : ""} disabled={!canUnroll(run)} onClick={() => (setBedroll(!bedroll), setTent(false))}>
@@ -154,7 +155,7 @@ function SitePanel({ run, close }: { run: GameState; close: () => void }) {
           >
             <b>{o.label}</b>
             <span>{o.desc}</span>
-            <em>{canAfford(run, o) ? (o.effect.water === 100 ? "水 全满" : effectText(o.effect)) : "撑不住"}</em>
+            <em>{canAfford(run, o) ? (o.effect.water === 100 ? "水 全满" : effectText(effectOf(run, o)) || "没有代价") : "撑不住"}</em>
           </button>
         ))}
         <button onClick={close}>先不动</button>

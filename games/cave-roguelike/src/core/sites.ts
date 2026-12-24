@@ -2,8 +2,9 @@ import { CHAPTERS } from "../data/story";
 import { SITES, type SiteOption, type SiteOptionId } from "../data/sites";
 import { fits, withItem } from "./bag";
 import { at, flood, inMap, pathTo, xOf, yOf } from "./grid";
+import { rulesOf } from "./rules";
 import { applyStats, floorOf, withFloor } from "./state";
-import { STATS, type GameEvent, type GameState, type Pile, type Reject, type Site } from "./types";
+import { STATS, type GameEvent, type GameState, type Pile, type Reject, type Site, type Stats } from "./types";
 
 export const optionsLeft = (site: Site): readonly SiteOption[] => {
   const { options, exclusive } = SITES[site.kind];
@@ -14,9 +15,12 @@ export const optionsLeft = (site: Site): readonly SiteOption[] => {
 export const siteHere = (s: GameState): Site | undefined =>
   floorOf(s).sites.find((site) => site.pos === s.pos && optionsLeft(site).length > 0);
 
+/** 对现在的你来说，选它四要素各变多少。带着祭钱串，翻找时不会心里发毛。 */
+export const effectOf = (s: GameState, option: SiteOption): Partial<Stats> => (option.id === "search" && !rulesOf(s).searchFear ? {} : option.effect);
+
 /** 代价会把某项耗光时不让选，免得一次误点送命。 */
 export const canAfford = (s: GameState, option: SiteOption): boolean =>
-  STATS.every((k) => s.stats[k] + (option.effect[k] ?? 0) > 0);
+  STATS.every((k) => s.stats[k] + (effectOf(s, option)[k] ?? 0) > 0);
 
 /** 本层的目标：下行口，或最底层的遗物；故事里是章节目标。 */
 function goalOf(s: GameState): number | null {
@@ -72,5 +76,5 @@ export function choose(s: GameState, id: SiteOptionId, events: GameEvent[]): Gam
   if (gained.length) next = collect(next, gained);
   if (id === "follow") next = revealPath(next);
   if (id === "fill") next = fillBags(next);
-  return applyStats(next, option.effect, events);
+  return applyStats(next, effectOf(s, option), events);
 }

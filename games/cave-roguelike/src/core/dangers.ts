@@ -1,5 +1,5 @@
-import { BALANCE } from "../data/balance";
 import { BEAST, BEASTS, HAZARDS, ICE_HOLDS, PHANTOM, VENT_CYCLE, VENT_ERUPTS } from "../data/dangers";
+import { GEAR } from "../data/story-rules";
 import { bagWeight } from "./bag";
 import { at, DIRS, distance, flood, hasSight, inMap, pathTo, xOf, yOf } from "./grid";
 import { Rng } from "./rng";
@@ -50,7 +50,7 @@ const scare = (b: Beast): Beast => ({ ...b, mood: "scared", timer: BEAST.fleeTur
 export function pushThrough(s: GameState, beast: Beast, from: number, events: GameEvent[]): GameState {
   const swap = (b: Beast): GameState =>
     withFloor(s, { beasts: floorOf(s).beasts.map((o) => (o === beast ? { ...b, pos: from } : o)) });
-  if (beast.mood === "scared") return swap(beast);
+  if (beast.mood === "scared" || floorOf(s).hushed) return swap(beast);
   const { damage } = BEASTS[beast.kind];
   events.push({ type: "hurt", by: beast.kind, damage });
   return applyStats(swap(scare(beast)), damage, events);
@@ -58,7 +58,7 @@ export function pushThrough(s: GameState, beast: Beast, from: number, events: Ga
 
 function moveBeasts(s: GameState, rng: Rng, events: GameEvent[]): GameState {
   const floor = floorOf(s);
-  if (!floor.beasts.length) return s;
+  if (!floor.beasts.length || floor.hushed) return s;
   const open = (p: number) => floor.tiles[p] !== "#";
   const free = (p: number) => open(p) && !nearFire(floor, p);
   const taken = new Set(floor.beasts.map((b) => b.pos));
@@ -115,7 +115,7 @@ function moveBeasts(s: GameState, rng: Rng, events: GameEvent[]): GameState {
 
 /** 精神过低时的幻觉：假晶石走近就消失，脚步声再磨掉一点精神。 */
 function haunt(s: GameState, rng: Rng, events: GameEvent[]): GameState {
-  if (s.stats.spirit >= BALANCE.warnBelow) return s.phantoms.length ? { ...s, phantoms: [] } : s;
+  if (s.stats.spirit >= rulesOf(s).phantomBelow) return s.phantoms.length ? { ...s, phantoms: [] } : s;
   const left = s.phantoms.filter((p) => distance(p, s.pos) > 1.5);
   if (left.length < s.phantoms.length) {
     events.push({ type: "phantomGone" });
@@ -152,8 +152,9 @@ export function endTurn(s: GameState, events: GameEvent[]): GameState {
   return { ...next, rng: rng.state };
 }
 
-const inFlareRange = (s: GameState): Beast[] =>
-  floorOf(s).beasts.filter((b) => b.mood !== "scared" && distance(b.pos, s.pos) <= BEAST.flareRange);
+/** 这个距离内知道在哪、还没吓跑的野兽。 */
+const beastsWithin = (s: GameState, range: number): Beast[] =>
+  floorOf(s).beasts.filter((b) => b.mood !== "scared" && distance(b.pos, s.pos) <= range && (b.mood === "alert" || beastVisible(s, b)));
 
 export const canFlare = (s: GameState): boolean => lampLit(s) && oilLeft(s) >= BEAST.flareOil;
 
@@ -161,11 +162,27 @@ export function flare(s: GameState, events: GameEvent[]): GameState | Reject {
   if (!hasLamp(s.bag)) return "noLamp";
   if (!s.lampOn) return "lampOff";
   if (!canFlare(s)) return "noOil";
-  const near = inFlareRange(s).filter((b) => b.mood === "alert" || beastVisible(s, b));
+  const near = beastsWithin(s, BEAST.flareRange);
   if (!near.length) return "noBeast";
   events.push({ type: "flared", count: near.length });
   const beasts = floorOf(s).beasts.map((b) => (near.includes(b) ? scare(b) : b));
   return burnOil(withFloor(s, { beasts }), BEAST.flareOil, events);
+}
+
+/** 熏包：不用灯油，把近处的野兽吓回窝。 */
+export function smoke(s: GameState, events: GameEvent[]): GameState | Reject {
+  const near = floorOf(s).hushed ? [] : beastsWithin(s, GEAR.smokeRange);
+  if (!near.length) return "noBeast";
+  events.push({ type: "smoked", count: near.length });
+  return withFloor(s, { beasts: floorOf(s).beasts.map((b) => (near.includes(b) ? scare(b) : b)) });
+}
+
+/** 安魂香：这一层的野兽原地睡下，直到离开这一层。 */
+export function hush(s: GameState, events: GameEvent[]): GameState | Reject {
+  const floor = floorOf(s);
+  if (!floor.beasts.length || floor.hushed) return "noBeast";
+  events.push({ type: "hushed" });
+  return withFloor(s, { hushed: true, beasts: floor.beasts.map((b) => ({ ...b, mood: "calm" as const, timer: 0 })) });
 }
 
 /** 正在追人的野兽离得太近，没法安心休息。 */
@@ -181,7 +198,7 @@ export function walkCost(s: GameState): (pos: number) => number {
     if (h.spent || (h.kind === "thinIce" && iceHolds(s))) continue;
     for (const p of h.cells) if (floor.seen[p]) add(p, h.kind === "vent" ? 3 : 25);
   }
-  for (const b of floor.beasts) {
+  for (const b of floor.hushed ? [] : floor.beasts) {
     // 看不见时只记得熟睡的穴居兽在哪。
     const known = beastVisible(s, b) || (b.spotted && b.kind === "crawler" && b.mood === "calm");
     if (!known || b.mood === "scared") continue;

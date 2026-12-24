@@ -3,7 +3,8 @@ import { CELLS } from "../core/grid";
 import type { GameState, Lost } from "../core/types";
 import { ALL_ITEM_IDS, emptyBag, type Bag } from "../data/items";
 import { RECIPE_IDS } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SCENE_IDS, SPOT_IDS, type ChapterId } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, SPOT_IDS, type ChapterId } from "../data/story";
+import { SCENE_IDS } from "../data/scenes";
 import { ATTR_IDS, ATTR_MAX } from "../data/story-rules";
 import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from "./save";
 
@@ -11,7 +12,7 @@ import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from
  * 故事存档的版本。加了旧版不认识的内容（章节、物品、配方、地点）也要加 1，
  * 并在 migrate 里写清怎么从上一版升上来；tests/fixtures/saves/story-v*.json 是各版的真实样本。
  */
-export const STORY_VERSION = 1;
+export const STORY_VERSION = 2;
 export const STORY_KEY = "cave-roguelike/story";
 export const STORY_RUN_KEY = "cave-roguelike/story-run";
 export const STORY_OWNER_KEY = "cave-roguelike/story-owner";
@@ -54,6 +55,8 @@ function isStory(v: unknown): v is Story {
     Object.entries(v.maps).every(([id, maps]) => isChapter(id) && isMaps(maps)) &&
     isLost(v.lost) &&
     listOf(SCENE_IDS, v.scenes) &&
+    isObject(v.choices) &&
+    Object.entries(v.choices).every(([id, picked]) => oneOf(SCENE_IDS, id) && typeof picked === "string") &&
     isBag(v.pack) &&
     (v.lastRunId === null || typeof v.lastRunId === "string")
   );
@@ -75,8 +78,25 @@ function isTrip(v: unknown): v is GameState {
   );
 }
 
-/** 从旧版本升级。现在只有第 1 版，以后每加一版在这里补一步。 */
-const migrate = (value: unknown, version: number): unknown => (version === STORY_VERSION ? value : undefined);
+/** 第 1 版 → 第 2 版：进度多了对话里的选择；第一章的侧室能凿开了，里面多一页残页。 */
+function toSecond(key: string, value: unknown): unknown {
+  if (!isObject(value)) return value;
+  if (key === STORY_KEY) return { choices: {}, ...value };
+  if (!Array.isArray(value.floors)) return value;
+  const floors = value.floors.map((f: unknown) => {
+    if (!isObject(f) || !Array.isArray(f.spots)) return f;
+    return { ...f, spots: f.spots.flatMap((o: unknown) => (isObject(o) && o.id === "echo-room" ? [o, { ...o, id: "echo-page" }] : [o])) };
+  });
+  return { ...value, floors };
+}
+
+/** 从旧版本一步步升上来，以后每加一版在这里补一步。认不出的版本返回 undefined。 */
+const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond };
+function migrate(key: string, value: unknown, version: number): unknown {
+  let next: unknown = value;
+  for (let v = version; v < STORY_VERSION; v++) next = STEPS[v]?.(key, next);
+  return next;
+}
 
 type Read = { state: "none" | "newer" | "broken" } | { state: "ok"; value: unknown };
 
@@ -86,7 +106,7 @@ function read(store: Store, key: string): Read {
   try {
     const data: unknown = JSON.parse(text);
     if (!isObject(data) || !isCount(data.version)) return { state: "broken" };
-    return data.version > STORY_VERSION ? { state: "newer" } : { state: "ok", value: migrate(data.value, data.version) };
+    return data.version > STORY_VERSION ? { state: "newer" } : { state: "ok", value: migrate(key, data.value, data.version) };
   } catch {
     return { state: "broken" };
   }

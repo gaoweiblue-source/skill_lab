@@ -21,6 +21,11 @@ export const GEAR = {
   glowDark: 1.8,
   everOil: 2,
   rigRockfall: 0.5,
+  /** 带着护身符，精神低于这个数才会看见幻觉。 */
+  charmPhantom: 15,
+  smokeRange: 5,
+  /** 每凿一次花的力量。 */
+  pickEffort: 6,
 } as const;
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
