@@ -393,9 +393,21 @@ input::placeholder {
   gap: calc(4 * var(--u));
 }
 .store li > div {
-  flex: 1;
-  white-space: nowrap;
   line-height: 1.08;
+}
+/* 列表每一行：中间的文字放不下就换行，两边的图标、按钮和数字不许被挤扁。 */
+.store li > div,
+.attrs li > div,
+.recipes li > div,
+.detail > div:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.store li > :not(div),
+.attrs li > :not(div),
+.recipes li > :not(div),
+.detail > :not(div:first-of-type) {
+  flex: none;
 }
 .store small,
 .detail small {
@@ -405,6 +417,11 @@ input::placeholder {
 em {
   color: var(--dim);
   margin-left: calc(4 * var(--u));
+}
+/* 间距放在右边：「有几件」换到下一行时才和名称左对齐。 */
+.store em {
+  margin: 0 calc(4 * var(--u)) 0 0;
+  white-space: nowrap;
 }
 .store output {
   width: calc(12 * var(--u));
@@ -719,9 +736,6 @@ em {
   gap: calc(6 * var(--u));
   min-height: calc(34 * var(--u));
 }
-.detail > div:first-of-type {
-  flex: 1;
-}
 .detail button {
   white-space: nowrap;
 }
@@ -926,9 +940,6 @@ em {
   align-items: center;
   gap: calc(4 * var(--u));
 }
-.attrs li > div {
-  flex: 1;
-}
 .attrs small {
   display: block;
 }
@@ -1014,7 +1025,6 @@ em {
   gap: calc(4 * var(--u));
 }
 .recipes li > div {
-  flex: 1;
   line-height: 1.12;
 }
 .recipes small {
@@ -1315,11 +1325,10 @@ em {
 :root:not([data-layout="wide"]) .store {
   overflow: visible;
 }
-:root:not([data-layout="wide"]) .store li > div {
-  white-space: normal;
+:root:not([data-layout="wide"]) .recipes button {
+  min-width: var(--tap);
 }
 :root:not([data-layout="wide"]) .store button {
-  flex: none;
   width: var(--tap);
 }
 :root:not([data-layout="wide"]) .col-bag .bag-grid {
