@@ -1,5 +1,5 @@
 import { beastTooClose } from "../core/dangers";
-import { beastVisible, canBurn, canCamp, canPitch, floorOf, interactionAt, lampLit, oilLeft } from "../core/game";
+import { beastVisible, canBurn, canCamp, canPitch, floorOf, hasEmber, interactionAt, lampLit, oilLeft } from "../core/game";
 import { distance } from "../core/grid";
 import type { GameState } from "../core/types";
 import { CHAPTERS } from "../data/story";
@@ -106,7 +106,7 @@ const TIPS: readonly Tip[] = [
     done: (s) => hasLamp(s.bag, s.story!.worn),
     text: () => `灯没拿在手上，不会亮。${useLayout.getState().touch ? "点“背包”，再点“换装备”" : "按 V 打开装备"}，换到手里。`,
   },
-  { id: "oil", when: (s) => lampLit(s) && oilLeft(s) <= 60, text: () => "灯油快没了。没有光，精神掉得快三倍，该往回走了。" },
+  { id: "oil", when: (s) => lampLit(s) && !hasEmber(s) && oilLeft(s) <= 60, text: () => "灯油快没了。没有光，精神掉得快三倍，该往回走了。" },
   {
     id: "stats",
     when: (s) => s.steps >= 6,

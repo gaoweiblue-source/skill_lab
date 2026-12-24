@@ -867,6 +867,32 @@ kkkkkkkkkkkk`),
 ..kkkkkkkk..
 ..kgGGGGKk..
 ..kkkkkkkk..`),
+  cen: art(`
+...kkkkkk...
+..kWWwwWWk..
+.kWwWWWWwWk.
+.kWWssssWWk.
+.kWssssssWk.
+.kskssssksk.
+.kssss4sssk.
+.k4ssssss4k.
+..kWkkkkWk..
+..kgWWWWgk..
+...kgWWgk...
+....kkkk....`),
+  tag: art(`
+....k..k....
+....kggk....
+..kkkkkkkk..
+.k4ttttt43k.
+.kt4422443k.
+.kt2222223k.
+.kt4444443k.
+.kt4244243k.
+.kt2444423k.
+.k43333332k.
+..kkkkkkkk..
+............`),
   pageThree: recolor(PAGE, { r: "E", o: "e", y: "Y" }),
   letter: art(`
 ............

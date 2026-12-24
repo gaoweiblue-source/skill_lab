@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { withItem } from "../core/bag";
 import { fitsIn } from "../core/equip";
 import { canCamp, floorOf, nearFire } from "../core/game";
-import { canPass, spotHere, toolFor } from "../core/spots";
+import { canPass, endingLacks, pagesOf, spotHere, toolFor } from "../core/spots";
 import { STATS, type GameState } from "../core/types";
 import { ITEMS } from "../data/items";
-import { CHAPTERS, SPOTS } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, ENDING_IDS, ENDINGS, SPOTS, type EndingId, type SpotId } from "../data/story";
 import { recipeText } from "../core/craft";
 import { RECIPES } from "../data/recipes";
 import { Craft } from "./Craft";
@@ -15,7 +15,7 @@ import { Dialog, ItemIcon } from "./parts";
 import { useGame } from "./store";
 import { useStory } from "./story";
 import { spriteUrl } from "../render/sprite-url";
-import { SPOT_ART } from "../render/story-art";
+import { PANEL_ART, SPOT_ART } from "../render/story-art";
 
 export function CavePanel({ run, close }: { run: GameState; close: () => void }) {
   const act = useGame((s) => s.act);
@@ -40,20 +40,36 @@ export function CavePanel({ run, close }: { run: GameState; close: () => void })
   );
 }
 
+/** 例如"第一章第 2 层"。 */
+function whereIs(id: SpotId): string {
+  for (const c of CHAPTER_IDS) {
+    const layer = CHAPTERS[c].layers.findIndex((l) => l.spots.some((o) => o.id === id));
+    if (layer >= 0) return `${CHAPTERS[c].name}第 ${layer + 1} 层`;
+  }
+  return "";
+}
+
 export function SpotPanel({ run, close }: { run: GameState; close: () => void }) {
   const { act, setPanel } = useGame();
   const touch = useLayout((s) => s.touch);
   const [page, setPage] = useState(0);
   const spot = spotHere(run);
   const def = spot && SPOTS[spot.id];
-  const last = !def || page >= def.pages.length - 1;
+  const pages = def ? pagesOf(run, def) : [];
+  const last = page >= pages.length - 1;
+  const choosing = last && !!def?.endings;
   const usable = !!def && canPass(run, def);
   const strong = !def?.effort || run.stats.strength > def.effort;
   const take = () => {
     act({ type: "visit" });
     close();
   };
-  const go = () => (last ? (usable && strong ? take() : close()) : setPage(page + 1));
+  // 选完接着看同一处的下一件事。
+  const end = (pick: EndingId) => {
+    act({ type: "visit", pick });
+    setPage(0);
+  };
+  const go = () => (choosing ? undefined : last ? (usable && strong ? take() : close()) : setPage(page + 1));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,8 +88,8 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
   return (
     <Dialog title={def.name} onClose={close}>
       <div className="spot">
-        <img src={spriteUrl(SPOT_ART[spot.id])} alt="" draggable={false} />
-        <p aria-live="polite">{def.pages[page]}</p>
+        <img src={spriteUrl(PANEL_ART[spot.id] ?? SPOT_ART[spot.id])} alt="" draggable={false} />
+        <p aria-live="polite">{pages[page]}</p>
       </div>
       {last && !usable && <p className="hot">{recipe ? `得有${ITEMS[recipe.id].name}才过得去：${recipeText(recipe)}。退到旁边的空地上就能拼。` : def.lack}</p>}
       {last && usable && cost && <p className={strong ? "dim" : "bad"}>{strong ? `${cost}。` : `要花${cost}，你现在撑不住，先歇一歇。`}</p>}
@@ -82,19 +98,34 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
           记下就学会拼{ITEMS[def.teaches].name}。{touch ? "点“背包”，再打开拼合台。" : "按 R 打开拼合台。"}
         </p>
       )}
+      {choosing && (
+        <div className="stack">
+          {ENDING_IDS.map((id) => {
+            const lacks = endingLacks(run, id);
+            return (
+              <button key={id} className="option ends" disabled={lacks.length > 0} onClick={() => end(id)}>
+                <b>{ENDINGS[id].name}</b>
+                <span>{lacks.length ? `还不会。得先带回${lacks.map((o) => `${ITEMS[SPOTS[o].gives!].name}（${whereIs(o)}）`).join("、")}。` : ENDINGS[id].about}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="row end">
-        {def.pages.length > 1 && (
+        {pages.length > 1 && (
           <span className="dim">
-            {page + 1}/{def.pages.length}
+            {page + 1}/{pages.length}
           </span>
         )}
         {last && !usable && (
           <button onClick={() => setPanel("craft")}>打开拼合台</button>
         )}
-        {last && usable && strong && <button onClick={close}>先不动</button>}
-        <button className="primary" key={page} autoFocus onClick={go}>
-          {!last ? "继续" : !usable || !strong ? "先回去" : (def.act?.replace("{tool}", tool ? ITEMS[tool].name : "") ?? "记下")}
-        </button>
+        {last && usable && strong && <button onClick={close}>{choosing ? "再想想" : "先不动"}</button>}
+        {!choosing && (
+          <button className="primary" key={`${spot.id}${page}`} autoFocus onClick={go}>
+            {!last ? "继续" : !usable || !strong ? "先回去" : (def.act?.replace("{tool}", tool ? ITEMS[tool].name : "") ?? "记下")}
+          </button>
+        )}
       </div>
     </Dialog>
   );
@@ -144,9 +175,10 @@ export function TripEnd({ run }: { run: GameState }) {
   return (
     <div className="shade end-shade">
       <section className={`panel dialog ending ${home ? "won" : "lost"}`} role="dialog" aria-label="结算">
-        <h1>{report.cleared ? `${name}「${title}」完` : home ? "平安回来" : "倒下了"}</h1>
-        {home ? <p>{report.cleared ? "你走出洞口，火塘的光还亮着。" : report.sides.length ? "你走出洞口，手里多了一样要紧的东西。" : "这趟没拿到要找的东西，但人回来了，路也记下了。"}</p> : run.causes.map((c) => <p key={c} className="bad">{FALL_TEXT[c]}</p>)}
+        <h1>{report.ending ? `结局：${ENDINGS[report.ending].name}` : report.cleared ? `${name}「${title}」完` : home ? "平安回来" : "倒下了"}</h1>
+        {home ? <p>{report.ending ? "老岑靠着你，一起走出洞口。火塘边有个人站了起来。" : report.cleared ? "你走出洞口，火塘的光还亮着。" : report.sides.length ? "你走出洞口，手里多了一样要紧的东西。" : "这趟没拿到要找的东西，但人回来了，路也记下了。"}</p> : run.causes.map((c) => <p key={c} className="bad">{FALL_TEXT[c]}</p>)}
         {!home && <p>醒来时已经在火塘边。阿棠把你背了回来，她没说背了多久。</p>}
+        {!home && run.story!.ending && <p className="dim">火心还在底下烧着，老岑也还守在那儿。下次重新选。</p>}
         <dl className="tally">
           <dt>{home ? "带回" : "留住"}</dt>
           <dd>

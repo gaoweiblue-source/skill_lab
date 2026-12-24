@@ -21,6 +21,11 @@ export const GEAR = {
   glowDark: 1.8,
   everOil: 2,
   undyingOil: 4,
+  /** 灯里养着火心的火，冷处体感高几度。 */
+  emberWarmth: 6,
+  /** 扶着老岑走：像多背了几 kg，吃喝也得分他一份。 */
+  cenLoad: 14,
+  cenShare: 2,
   /** 挂在灯盔上的灯比拿在手里照得近几格。 */
   hookSightLoss: 1,
   /** 带着护身符，精神低于这个数才会看见幻觉。 */

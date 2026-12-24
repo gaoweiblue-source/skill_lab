@@ -78,6 +78,8 @@ export const STORY_ITEM_IDS = [
   "undying",
   "pageThree",
   "letter",
+  "cen",
+  "tag",
 ] as const;
 
 export const ALL_ITEM_IDS = [...ITEM_IDS, ...STORY_ITEM_IDS] as const;
@@ -171,6 +173,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   shade: { name: "冰火罩", weight: 1.2, slots: 1, stack: 1, packMax: 0, desc: "零件。一半凉一半烫，套在灯上才有用" },
   undying: { name: "不灭灯", weight: 2, slots: 1, stack: 1, packMax: 0, desc: "风吹不灭。照 5 格，灯油能烧四倍久，没油也有微光" },
   pageThree: { name: "《分火》残页三", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "这一趟的目标，带回火塘。不占地方" },
+  cen: { name: "老岑", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "扶着你走：更费力气，吃喝掉得快一倍。带他活着回火塘" },
+  tag: { name: "旧灯牌", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
   letter: { name: "没写完的信", weight: 0, slots: 0, stack: 1, packMax: 0, desc: "带回火塘得 1 点属性。不占地方" },
 };
 

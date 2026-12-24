@@ -10,10 +10,25 @@ export const HOT_PACK: Bag = { ...STANDARD_PACK, wood: 0, oil: 3, ration: 2, wat
 /** 斗篷和披风都带着，外加老岑的灯。 */
 export const RIFT_PACK: Bag = { ...STANDARD_PACK, wood: 1, oil: 3, ration: 4, water: 3, cloak: 1, mantle: 1, cenLamp: 1 };
 
+/** 两件外衣，多带的水里有一袋要泼石门。 */
+export const HEART_PACK: Bag = { ...STANDARD_PACK, wood: 1, oil: 2, ration: 2, water: 5, herb: 2, cloak: 1, mantle: 1, undying: 1, lamp: 0 };
+/** 打算取尽：回来全是冰，饿得快，水换成口粮。 */
+export const TAKE_PACK: Bag = { ...HEART_PACK, ration: 4, water: 4, herb: 1 };
+
 /** 按计划走到某一章门口时的样子：预期的点数、分法和仓库。 */
-export function storyAt(chapter: "echo" | "ice" | "hot" | "rift"): Story {
+export function storyAt(chapter: "echo" | "ice" | "hot" | "rift" | "heart"): Story {
   if (chapter === "echo") return { ...NEW_STORY, cleared: ["prologue"], points: 1, attrs: { ...NO_ATTRS, nerve: 1 }, stash: { grapple: 1 } };
   if (chapter === "ice") return { ...NEW_STORY, cleared: ["prologue", "echo"], points: 2, attrs: { ...NO_ATTRS, nerve: 1, body: 1 }, stash: { grapple: 1, cloak: 1 } };
+  if (chapter === "heart")
+    return {
+      ...NEW_STORY,
+      cleared: ["prologue", "echo", "ice", "hot", "rift"],
+      done: ["echo-page", "hot-page", "rift-cen"],
+      points: 9,
+      attrs: { ...NO_ATTRS, nerve: 3, body: 3, leg: 3 },
+      stash: { grapple: 1, cloak: 1, mantle: 1, undying: 1 },
+      choices: { "hot-done": "tell" },
+    };
   if (chapter === "rift") return { ...NEW_STORY, cleared: ["prologue", "echo", "ice", "hot"], points: 7, attrs: { ...NO_ATTRS, nerve: 2, body: 3, leg: 2 }, stash: { grapple: 1, cloak: 1, mantle: 1, cenLamp: 1 }, choices: { "hot-done": "tell" } };
   return { ...NEW_STORY, cleared: ["prologue", "echo", "ice"], points: 5, attrs: { ...NO_ATTRS, nerve: 1, body: 2, leg: 2 }, stash: { grapple: 1, cloak: 1, mantle: 1 } };
 }

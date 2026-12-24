@@ -1,7 +1,7 @@
 import { canFlare, hazardAt, hazardDamage, iceHolds, ventPhase } from "../core/dangers";
 import { rulesOf } from "../core/rules";
 import { bagWeight } from "../core/bag";
-import { beastVisible, floorOf } from "../core/game";
+import { beastVisible, floorOf, hasEmber } from "../core/game";
 import { distance } from "../core/grid";
 import type { GameState } from "../core/types";
 import { BEAST, HAZARDS, VENT_CYCLE, VENT_ERUPTS } from "../data/dangers";
@@ -21,7 +21,7 @@ export function dangerHint(run: GameState): Hint | null {
   const beasts = (floor.hushed ? [] : floor.beasts).filter((b) => b.mood !== "scared" && beastVisible(run, b));
   const chaser = beasts.find((b) => b.mood === "alert");
   const fire = canFlare(run);
-  if (chaser) return { text: `穴居兽追来了！${run.bag.smoke ? `跑开，或${press("T", "背包里的熏包")}熏走它` : fire ? `跑开，或${press("F", "举火")}吓退（灯油 ${BEAST.flareOil}）` : "快跑，它跑不过你"}`, urgent: true };
+  if (chaser) return { text: `穴居兽追来了！${run.bag.smoke ? `跑开，或${press("T", "背包里的熏包")}熏走它` : fire ? `跑开，或${press("F", "举火")}吓退${hasEmber(run) ? "" : `（灯油 ${BEAST.flareOil}）`}` : "快跑，它跑不过你"}`, urgent: true };
 
   const hazard =
     hazardAt(run, run.pos) ??

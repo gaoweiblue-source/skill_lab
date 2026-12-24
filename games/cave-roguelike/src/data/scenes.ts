@@ -1,12 +1,13 @@
 import type { ItemId } from "./items";
 import type { RecipeId } from "./recipes";
+import type { EndingId } from "./story";
 
-export type Speaker = "narrator" | "tang" | "he" | "lu";
-export const SPEAKERS: Record<Speaker, string> = { narrator: "", tang: "阿棠", he: "阿禾", lu: "鲁大" };
+export type Speaker = "narrator" | "tang" | "he" | "lu" | "cen";
+export const SPEAKERS: Record<Speaker, string> = { narrator: "", tang: "阿棠", he: "阿禾", lu: "鲁大", cen: "老岑" };
 export type Line = readonly [who: Speaker, text: string];
 
 /** 对话和选项的名字会写进存档，发布后不能改。排在前面的先放。 */
-export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two", "rift-open", "rift-done", "letter-done"] as const;
+export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two", "rift-open", "rift-done", "letter-done", "heart-open", "tag-done", "end-take", "end-split", "end-empty"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
 export interface Option {
@@ -20,6 +21,8 @@ export interface Scene {
   lines: readonly Line[];
   /** 接在 lines 后面，按 of 那段对话里选过的话放。 */
   recall?: { of: SceneId; lines: Readonly<Record<string, readonly Line[]>> };
+  /** 接在 recall 后面的话。 */
+  after?: readonly Line[];
   /** 说完 lines 之后由玩家选一样，接着放那一样的话，最后放 coda。跳过也要停在这里选。 */
   choice?: { ask: string; options: readonly Option[]; coda: readonly Line[] };
   /** 听完就学会。 */
@@ -168,7 +171,6 @@ export const SCENES: Record<SceneId, Scene> = {
       ["tang", "灰还是热的？……那他还活着。他就在下面。"],
       ["narrator", "三张残页拼到了一起。最后一页写着：“留大半于山，取一粒于灯。山不冷，火不熄。”"],
       ["lu", "裂谷底下就是火心。我在洞里干了一辈子，没见谁走到过。"],
-      ["narrator", "第五章“火心”还在路上。存档会留着，等新版本出来，从这里接着走。"],
     ],
   },
   "letter-done": {
@@ -191,20 +193,129 @@ export const SCENES: Record<SceneId, Scene> = {
       },
     },
   },
+  "heart-open": {
+    title: "第五章：火心",
+    lines: [
+      ["lu", "再往下，我也没走过。上头烫得站不住，底下听说反倒冷。老规矩，两件外衣都带上。"],
+      ["lu", "碰上烧红的石头别硬来。热的怕凉，凉的怕热，就这点道理。"],
+      ["tang", "他就在下面，水早该喝完了。多带一个人的份，跟他说，饭在锅里热着。"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [["tang", "他要是装没看见我的信，你替我瞪他一眼。"]],
+        hide: [["tang", "这回好的坏的都带回来，一句也别给我留在口袋里。"]],
+      },
+    },
+  },
+  "tag-done": {
+    title: "第六块灯牌",
+    lines: [
+      ["narrator", "你把铜牌放进阿棠手心。她翻过来，看了很久。"],
+      ["tang", "囡囡是我娘的小名。碑上第六个名字，原来是我外公。"],
+      ["tang", "他人回来了，牌子没回来。我娘说，他从那以后再没提过洞里的事。"],
+      ["tang", "挂在洞口吧。往后谁进去，抬头就看得见，家里有人等。"],
+    ],
+  },
+  "end-take": {
+    title: "结局：取尽",
+    lines: [
+      ["narrator", "你扶着老岑走出洞口。身后咔咔响了一路，是冰在合拢。"],
+      ["tang", "……爹。"],
+      ["cen", "嗯。饭呢？"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [
+          ["tang", "信看见了没有？"],
+          ["cen", "看见了。揣着呢，路上念了好几遍。"],
+        ],
+        hide: [
+          ["tang", "手指是冻掉的？"],
+          ["cen", "……你都知道了。往后不瞒了，瞒着沉。"],
+        ],
+      },
+    },
+    after: [
+      ["narrator", "火心添进母火，烧得比谁记得的都旺。那年冬天，炉村没人穿棉袄。"],
+      ["lu", "洞口冻实了，镐都凿不动。山里头，一点热气也没有了。"],
+      ["narrator", "石碑刻上了第八个名字，后面的年头空着。谁都知道，再没有下一次了。"],
+    ],
+  },
+  "end-split": {
+    title: "结局：分火",
+    lines: [
+      ["narrator", "你扶着老岑走出洞口。灯里只有米粒大的一点红，风怎么吹也不灭。"],
+      ["tang", "……爹。"],
+      ["cen", "嗯。饭呢？"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [
+          ["tang", "信看见了没有？"],
+          ["cen", "看见了。揣着呢，路上念了好几遍。"],
+        ],
+        hide: [
+          ["tang", "手指是冻掉的？"],
+          ["cen", "……你都知道了。往后不瞒了，瞒着沉。"],
+        ],
+      },
+    },
+    after: [
+      ["narrator", "阿棠把灯凑到母火边。那一粒跳过去，暗了许久的火，慢慢站直了。"],
+      ["lu", "开春我下去看过，第二层的冰在滴水。滴了一鞋，痛快。"],
+      ["cen", "碑不用再刻了。往后谁想看火，我领他下去。看完，一起回来。"],
+    ],
+  },
+  "end-empty": {
+    title: "结局：空手而归",
+    lines: [
+      ["narrator", "全村人都等在洞口。你摊开手，什么也没有，只有老岑搭在你肩上的胳膊。"],
+      ["tang", "……爹。"],
+      ["cen", "嗯。饭呢？"],
+    ],
+    recall: {
+      of: "hot-done",
+      lines: {
+        tell: [
+          ["tang", "信看见了没有？"],
+          ["cen", "看见了。揣着呢，路上念了好几遍。"],
+        ],
+        hide: [
+          ["tang", "手指是冻掉的？"],
+          ["cen", "……你都知道了。往后不瞒了，瞒着沉。"],
+        ],
+      },
+    },
+    after: [
+      ["cen", "火是借的。借了一百多年，该还了。"],
+      ["narrator", "母火撑到了开春。最后一晚，全村围着它坐到天亮，没有人哭。"],
+      ["tang", "山下有条河，听说冬天也不冻。门别锁了，万一有人路过，好歹能避避风。"],
+      ["narrator", "走到山口，老岑回头看了一眼。雪山顶上，冒着一缕热气。"],
+    ],
+  },
 };
+
+/** 结局各配一张画，见 render/ending.ts。 */
+export const END_SCENES: Partial<Record<SceneId, EndingId>> = { "end-take": "take", "end-split": "split", "end-empty": "empty" };
 
 /** 这段对话在选择之前要放的话，算上从前选过的。 */
 export const linesOf = (id: SceneId, choices: Partial<Record<SceneId, string>>): readonly Line[] => {
-  const { lines, recall } = SCENES[id];
-  return recall ? [...lines, ...(recall.lines[choices[recall.of] ?? ""] ?? [])] : lines;
+  const { lines, recall, after = [] } = SCENES[id];
+  return [...lines, ...(recall?.lines[choices[recall.of] ?? ""] ?? []), ...after];
 };
 
 /** 阿棠在火塘边随口说的话。 */
 export const TANG = {
   first: "洞里黑，灯别忘了。觉得不对就往回走。",
   points: "走过一趟，你和从前不一样了。想想自己哪里长进了。",
-  end: { tell: "灰是热的，我就等得住。灯你留着，替他点着。", hide: "他还活着，对吧？这回你没先看火，我信。" } as Record<string, string>,
-  rest: "后面的路还没通。想回去捡点东西也行，旧路都认得你。",
+  end: {
+    take: "火旺得很，夜里都不用添柴。就是老听见山在响。",
+    split: "灯我天天擦。那粒火还是米粒大，一点没小。",
+    empty: "开春才搬，不急。想下去走走就去，旧路都认得你。",
+  } satisfies Record<EndingId, string>,
 };
 /** 鲁大拆东西时说的话。 */
 export const LUDA = {
@@ -212,5 +323,5 @@ export const LUDA = {
   none: "仓库里没有拆得开的。等你拼出像样的家伙再来。",
   done: ["咔哒一声，两件都是好的。", "这活儿做得结实，拆着费劲。", "拆开容易，记得你当初是怎么拼的。"],
 };
-/** 已经做完的章节之后还没有新内容时，火塘页顶上的话。 */
-export const TO_BE_CONTINUED = "前四章走完了。第五章还在路上。";
+/** 全走完以后，火塘页顶上的话。 */
+export const FINISHED = (seen: number, all: number) => `故事走完了，看过 ${seen}/${all} 种结局。${seen < all ? "重返第五章，能换一种选法。" : ""}`;

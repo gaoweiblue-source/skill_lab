@@ -2,7 +2,7 @@ import { fitsSlot, HELD, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/e
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../data/items";
 import { isPlot, kindOf, RECIPES, SUPPLY_IDS, type RecipeId } from "../data/recipes";
 import { SCENE_IDS, SCENES, type SceneId } from "../data/scenes";
-import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, endsIn, sidesOf, SPOTS, type ChapterId, type EndingId, type SpotId } from "../data/story";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS, type AttrId, type Attrs } from "../data/story-rules";
 import { fits, withItem, wornCount } from "./bag";
 import { assign, dress, settleWorn, trimWorn, unhook } from "./equip";
@@ -29,6 +29,8 @@ export interface Story {
   scenes: SceneId[];
   /** 对话里选过的话。 */
   choices: Partial<Record<SceneId, string>>;
+  /** 看过的结局，最近的排最后。 */
+  endings: EndingId[];
   trips: number;
   falls: number;
   /** 上次备包的选择。 */
@@ -50,6 +52,7 @@ export const NEW_STORY: Story = {
   lost: null,
   scenes: [],
   choices: {},
+  endings: [],
   trips: 0,
   falls: 0,
   pack: STANDARD_PACK,
@@ -96,6 +99,11 @@ const SCENE_WHEN: Record<SceneId, (s: Story) => boolean> = {
   "rift-open": (s) => s.cleared.includes("hot"),
   "rift-done": (s) => s.cleared.includes("rift"),
   "letter-done": (s) => s.done.includes("rift-niche"),
+  "heart-open": (s) => s.cleared.includes("rift"),
+  "tag-done": (s) => s.done.includes("heart-tag"),
+  "end-take": (s) => s.endings.includes("take"),
+  "end-split": (s) => s.endings.includes("split"),
+  "end-empty": (s) => s.endings.includes("empty"),
 };
 /** 回到火塘时该放的下一段对话。 */
 export const nextScene = (s: Story): SceneId | null => SCENE_IDS.find((id) => !s.scenes.includes(id) && SCENE_WHEN[id](s)) ?? null;
@@ -223,6 +231,9 @@ export function splitAtHub(s: Story, item: ItemId): Story | Reject {
   return refit(s, pickItems((id) => (s.stash[id] ?? 0) - Number(id === item) + back(id)), [item], [parts.a, parts.b], false);
 }
 
+/** 走完了还能重返、重新选结局的章节：老岑和火心每趟都在原处。 */
+const doneFor = (s: Story, chapter: ChapterId): SpotId[] => (endsIn(chapter) ? s.done.filter((id) => !SPOTS[id].endings && id !== CHAPTERS[chapter].goal) : s.done);
+
 /** 出发。仓库先不动，等这一趟结束再结算。entropy 只影响野兽和意外，不影响地图。没说穿什么就按能穿的都穿上。 */
 export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entropy: number, loadout: Worn = dress(bag, CHAPTERS[chapter].layers[0].temp)): GameState {
   if (!isOpen(s, chapter)) throw new Error("这一章还没开放");
@@ -239,7 +250,7 @@ export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entro
       attrs: s.attrs,
       taken: pickItems((item) => (isFree(item) ? 0 : bag[item])),
       recipes: s.recipes,
-      done: s.done,
+      done: doneFor(s, chapter),
       maps: s.maps[chapter] ?? [],
       lost: s.lost?.chapter === chapter ? s.lost : null,
       worn,
@@ -250,6 +261,8 @@ export function depart(s: Story, chapter: ChapterId, bag: Bag, id: string, entro
 export interface Report {
   /** 这一趟完成了章节目标。 */
   cleared: boolean;
+  /** 这一趟走到了哪个结局。 */
+  ending: EndingId | null;
   /** 这一趟带回来的支线。 */
   sides: SpotId[];
   /** 得到几点属性。 */
@@ -276,6 +289,7 @@ export function reportOf(s: Story, run: GameState): Report {
   const sides = home ? sidesOf(chapter).filter((id) => run.bag[SPOTS[id].gives!] > 0 && !s.done.includes(id)) : [];
   return {
     cleared,
+    ending: (home && run.bag[goal] > 0 && run.story!.ending) || null,
     sides,
     points: Number(cleared) + sides.length,
     gained: pickItems((id) => (isPlot(id) ? 0 : fresh(id) - falls(id))),
@@ -313,7 +327,7 @@ function rewear(s: Story, worn: Worn): Story {
 export function settleTrip(s: Story, run: GameState): Story {
   if (s.lastRunId === run.id) return s;
   const { chapter, taken, recipes, done, maps } = run.story!;
-  const { cleared, sides, points, dropped, gained } = reportOf(s, run);
+  const { cleared, ending, sides, points, dropped, gained } = reportOf(s, run);
   const goal = CHAPTERS[chapter];
   const seen = goal.layers.map((_, i) => (run.floors[i] ? packSeen(run.floors[i].seen) : (maps[i] ?? "")));
   const returned = (id: ItemId) => (isFree(id) || isPlot(id) ? 0 : Math.min(run.bag[id], taken[id] ?? 0) + (gained[id] ?? 0));
@@ -329,6 +343,7 @@ export function settleTrip(s: Story, run: GameState): Story {
     points: s.points + points,
     cleared: cleared ? [...s.cleared, chapter] : s.cleared,
     done: settled,
+    endings: ending ? [...s.endings.filter((id) => id !== ending), ending] : s.endings,
     recipes: union(s.recipes, recipes),
     stash,
     maps: { ...s.maps, [chapter]: seen },

@@ -6,6 +6,8 @@ import { layerOf } from "./floors";
 import { at, distance, hasSight, inMap, xOf, yOf } from "./grid";
 import { hasLamp, rulesOf } from "./rules";
 import type { StepContext } from "./survival";
+import { ENDINGS } from "../data/story";
+import { GEAR } from "../data/story-rules";
 import { STATS, type Beast, type Floor, type GameEvent, type GameState, type Stats } from "./types";
 
 export const floorOf = (s: GameState): Floor => s.floors[s.layer - 1];
@@ -15,8 +17,14 @@ export const withFloor = (s: GameState, patch: Partial<Floor>): GameState => ({
   floors: s.floors.map((f, i) => (i === s.layer - 1 ? { ...f, ...patch } : f)),
 });
 
-/** 脚下这一层是哪种洞窟。 */
-export const caveOf = (s: GameState): CaveId => layerOf(s, s.layer).cave;
+/** 这一趟在火心前选过的话，选的是什么。 */
+export const endingOf = (s: GameState) => (s.story?.ending ? ENDINGS[s.story.ending] : undefined);
+
+/** 灯里养着火，不用再添油。 */
+export const hasEmber = (s: GameState): boolean => !!endingOf(s)?.ember;
+
+/** 脚下这一层是哪种洞窟。火被取尽以后，洞里全结了冰。 */
+export const caveOf = (s: GameState): CaveId => (endingOf(s)?.chill ? "ice" : layerOf(s, s.layer).cave);
 
 /** 空地：不是出入口、水源、危险地形或事件点。扎营和放东西只能在空地上。 */
 export function isClear(floor: Floor, pos: number): boolean {
@@ -35,18 +43,21 @@ export const nearFire = (floor: Floor, pos: number): boolean =>
 
 export const oilLeft = (s: GameState): number => s.lampFuel + s.bag.oil * rulesOf(s).oilSteps;
 
-export const lampLit = (s: GameState): boolean => s.lampOn && hasLamp(s.bag, s.story?.worn) && oilLeft(s) > 0;
+export const lampLit = (s: GameState): boolean => s.lampOn && hasLamp(s.bag, s.story?.worn) && (hasEmber(s) || oilLeft(s) > 0);
 
 export const isLit = (s: GameState): boolean => lampLit(s) || nearFire(floorOf(s), s.pos);
 
 export function feltTemp(s: GameState, pos = s.pos): number {
   const floor = floorOf(s);
-  return floor.temps[pos] + gearWarmth(s.bag, floor.temps[pos], rulesOf(s).oneCoat, s.story?.worn) + (nearFire(floor, pos) ? B.fireWarmth : 0);
+  // 灯里养着火，冷的地方贴着它能暖一点。
+  const ember = hasEmber(s) && lampLit(s) && floor.temps[pos] < B.coldBelow ? GEAR.emberWarmth : 0;
+  return floor.temps[pos] + ember + gearWarmth(s.bag, floor.temps[pos], rulesOf(s).oneCoat, s.story?.worn) + (nearFire(floor, pos) ? B.fireWarmth : 0);
 }
 
 export const contextOf = (s: GameState): StepContext => ({
   temp: feltTemp(s),
-  load: bagWeight(s.bag, s.story?.worn),
+  load: bagWeight(s.bag, s.story?.worn) + (s.bag.cen > 0 ? GEAR.cenLoad : 0),
+  share: s.bag.cen > 0 ? GEAR.cenShare : 1,
   sinceRest: s.sinceRest,
   lit: isLit(s),
   layer: s.layer,
@@ -125,7 +136,7 @@ export function applyStats(s: GameState, delta: Partial<Stats>, events: GameEven
 
 /** 从灯里和油瓶里扣掉若干步的灯油，瓶子按需自动打开。 */
 export function burnOil(s: GameState, amount: number, events: GameEvent[]): GameState {
-  if (!lampLit(s)) return s;
+  if (!lampLit(s) || hasEmber(s)) return s;
   let { lampFuel, bag } = s;
   const { oilSteps } = rulesOf(s);
   while (lampFuel < amount && bag.oil > 0) {

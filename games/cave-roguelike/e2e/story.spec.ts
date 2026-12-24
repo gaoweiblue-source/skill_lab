@@ -3,11 +3,11 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { allot, combineAtHub, depart, hear, NEW_STORY, nextScene, pointsLeft, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
 import { ALL_ITEM_IDS, ITEMS, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
 import type { Worn } from "../src/data/equipment";
-import { CHAPTERS, type ChapterId } from "../src/data/story";
+import { CHAPTERS, ENDING_IDS, ENDINGS, type ChapterId } from "../src/data/story";
 import { STORY_VERSION } from "../src/save/story";
 import { PACKS } from "../tools/packs";
 import { finish, playStory, type StoryBotOptions, type StoryPlay } from "../tools/story-bot";
-import { HOT_PACK, ICE_PACK, RIFT_PACK } from "../tools/story-packs";
+import { HEART_PACK, HOT_PACK, ICE_PACK, RIFT_PACK, TAKE_PACK } from "../tools/story-packs";
 import { enter, keyboard, perform, touch, type Hands } from "./driver";
 
 const LUCK = 7;
@@ -320,7 +320,7 @@ async function playRift(page: Page, hands: Hands, samples = false): Promise<void
   for (const button of ["继续", "继续"]) await click(page, hands, button);
   await expect(talk).toContainText("藏了一路的字条");
   await skipTalk(page, hands);
-  await expect(page.locator(".hub")).toContainText("第五章还在路上");
+  await expect(page.locator(".hub")).toContainText("第五章「火心」");
   story = hearAll(story);
   const end = await saved(page);
   expect(end).toMatchObject({ points: story.points, stash: story.stash, done: story.done, scenes: story.scenes, lost: null });
@@ -342,6 +342,93 @@ for (const [name, viewport] of Object.entries(PHONES)) {
     const page = await context.newPage();
     watch(page);
     await playRift(page, touch(page));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await context.close();
+  });
+}
+
+/** 接着第五版停在第四章结束的存档，把三种结局都走一遍；第一遍带回灯牌，中途刷新。 */
+async function playHeart(page: Page, hands: Hands, samples = false): Promise<void> {
+  const old = JSON.parse(readFileSync("tests/fixtures/saves/story-v5-rift-done.json", "utf8")) as Record<string, string>;
+  await page.addInitScript((data) => {
+    if (!localStorage.getItem("cave-roguelike/story")) for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
+  }, old);
+  await page.goto("/");
+  await click(page, hands, "故事模式（回到火塘）");
+  const talk = page.getByRole("dialog", { name: "对话" });
+  await expect(talk).toContainText("再往下，我也没走过");
+  await skipTalk(page, hands);
+  await expect(page.locator(".hub")).toContainText("第五章「火心」");
+  let story = await saved(page);
+  while (pointsLeft(story)) {
+    const [id, name] = story.attrs.body < 4 ? (["body", "体质"] as const) : (["nerve", "胆识"] as const);
+    await addPoint(page, hands, name);
+    story = allot(story, id, 1);
+  }
+
+  for (const [n, ending] of (["split", "take", "empty"] as const).entries()) {
+    story = await saved(page);
+    const wanted = ending === "take" ? TAKE_PACK : HEART_PACK;
+    const pack = trimPack(story, wanted);
+    expect(pack).toEqual(wanted);
+    await click(page, hands, "备包进洞");
+    await hands.press(page.getByRole("button", { name: "第五章「" }));
+    if (n) await expect(page.getByText("可以重返火心")).toBeVisible();
+    await click(page, hands, "清空");
+    for (const id of ALL_ITEM_IDS) for (let i = 0; i < pack[id]; i++) await click(page, hands, `多带${ITEMS[id].name}`);
+    const { worn } = await saved(page);
+    const play = lucky({ ...story, worn }, "heart", pack, n ? ["cen"] : ["cen", "tag"], { sides: !n, swap: true, ending }, worn);
+    await setLuck(page, play.luck);
+    await enter(page, hands);
+    // 刚选完、还没扶起老岑时刷新：选过的不会忘。
+    const chosen = play.actions.findIndex((a) => a.type === "visit" && a.pick) + 1;
+    await perform(page, play.actions.slice(0, chosen), { hands });
+    if (samples && !n) await sample(page, "mid-heart");
+    await page.reload();
+    await click(page, hands, /继续故事（第五章 第 2 层/);
+    await perform(page, play.actions.slice(chosen), { hands });
+    await expectTrip(page, play);
+    const summary = page.getByRole("dialog", { name: "结算" });
+    await expect(summary).toContainText(`结局：${ENDINGS[ending].name}`);
+    if (n) await expect(summary).not.toContainText("点属性");
+    else await expect(summary).toContainText("得到 2 点属性");
+    story = settleTrip(story, play.state);
+    await click(page, hands, "回火塘");
+    if (!n) {
+      await expect(talk).toContainText("她翻过来，看了很久");
+      await click(page, hands, "跳过");
+    }
+    await expect(page.locator(".finale")).toContainText(ENDINGS[ending].name);
+    await expect(page.locator(".finale")).toContainText(`看过 ${n + 1}/3 种结局`);
+    const [title, words] = [await page.locator(".finale").boundingBox(), await talk.boundingBox()];
+    expect(title!.y + title!.height).toBeLessThanOrEqual(words!.y);
+    while (await talk.count()) await hands.press(talk.locator(".primary"));
+    story = hearAll(story);
+    expect(await saved(page)).toMatchObject({ points: story.points, stash: story.stash, endings: story.endings, scenes: story.scenes, lost: null });
+    await expect(page.locator(".hub")).toContainText(`看过 ${n + 1}/3 种结局`);
+  }
+  expect([...(await saved(page)).endings].sort()).toEqual([...ENDING_IDS].sort());
+  await click(page, hands, "手记");
+  await expect(page.getByRole("dialog", { name: "手记" })).toContainText("取尽、分火、空手而归");
+  await click(page, hands, "结局：分火");
+  await expect(page.locator(".finale")).toBeVisible();
+  await skipTalk(page, hands);
+  if (samples) await sample(page, "heart-done");
+}
+
+test("键盘：拿第五版的存档接着走完第五章的三种结局", async ({ page }) => {
+  test.setTimeout(500_000);
+  watch(page);
+  await playHeart(page, keyboard(page), true);
+});
+
+for (const [name, viewport] of Object.entries(PHONES)) {
+  test(`手机${name}：只用手指走完第五章的三种结局`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const context = await browser.newContext({ ...devices["Pixel 7"], defaultBrowserType: undefined, viewport, screen: viewport, deviceScaleFactor: 3, baseURL: "http://localhost:5199" } as object);
+    const page = await context.newPage();
+    watch(page);
+    await playHeart(page, touch(page));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await context.close();
   });

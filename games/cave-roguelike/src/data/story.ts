@@ -3,7 +3,7 @@ import type { ItemId } from "./items";
 import type { RecipeId } from "./recipes";
 import { GEAR } from "./story-rules";
 
-export const CHAPTER_IDS = ["prologue", "echo", "ice", "hot", "rift"] as const;
+export const CHAPTER_IDS = ["prologue", "echo", "ice", "hot", "rift", "heart"] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 /** 地点的名字会写进存档，发布后不能改。 */
@@ -43,9 +43,40 @@ export const SPOT_IDS = [
   "rift-wind",
   "rift-line",
   "rift-cen",
+  "heart-prints",
+  "heart-note",
+  "heart-tag",
+  "heart-gate",
+  "heart-line",
+  "heart-fire",
+  "heart-cen",
 ] as const;
 export type SpotId = (typeof SPOT_IDS)[number];
-export type SpotKind = "note" | "mark" | "camp" | "stele" | "lost" | "chest" | "friend" | "page" | "cliff" | "ice" | "room" | "rubble" | "wind";
+export type SpotKind = "note" | "mark" | "camp" | "stele" | "lost" | "chest" | "friend" | "page" | "cliff" | "ice" | "room" | "rubble" | "wind" | "gate" | "fire";
+
+/** 在火心前怎么选。名字会写进存档，发布后不能改。 */
+export const ENDING_IDS = ["take", "split", "empty"] as const;
+export type EndingId = (typeof ENDING_IDS)[number];
+
+export interface EndingDef {
+  name: string;
+  /** 选之前就说清回去的路会怎样。 */
+  about: string;
+  /** 要先办到的事。 */
+  needs?: readonly SpotId[];
+  /** 选完日志里的话。 */
+  done: string;
+  /** 火进了灯里：回去的路上不再耗灯油。 */
+  ember: boolean;
+  /** 回程各层降到多少度，洞里全结冰。不写就不变。 */
+  chill?: readonly number[];
+}
+
+export const ENDINGS: Record<EndingId, EndingDef> = {
+  take: { name: "取尽", about: "整团火都带走。灯不再耗油，可山会立刻冷下来，回去的路全是冰。", done: "整团火收进了灯里。身后咔咔作响，冰追着你往上长。", ember: true, chill: [-17, -21] },
+  split: { name: "分火", about: "只取一粒，养在灯里。灯不再耗油，还能暖身子，山也不会变冷。", needs: ["echo-page", "hot-page", "rift-cen"], done: "一粒火顺着灯芯爬进灯里，站住了。剩下的火晃了晃，还在烧。", ember: true },
+  empty: { name: "空手而归", about: "火留给山，人带回家。路和来时一样，灯油省着用。", done: "你把手收了回来。那团火好像松了口气，慢慢亮了一点。", ember: false },
+};
 
 export interface SpotDef {
   kind: SpotKind;
@@ -68,6 +99,10 @@ export interface SpotDef {
   spends?: boolean;
   /** 通过之后的话。 */
   passed?: string;
+  /** 带着这样东西才多出来的一页，插在最后一页前面。 */
+  also?: { item: ItemId; page: string };
+  /** 看完要三选一，见 ENDINGS。每一趟都重新选。 */
+  endings?: boolean;
   /** 动手那个按钮上的字，{tool} 换成用的工具。不写就是“记下”。 */
   act?: string;
 }
@@ -320,6 +355,59 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     gives: "pageThree",
     got: "收好了《分火》残页三。老岑就在下面，先活着走回洞口！",
     act: "收好残页",
+  },
+  "heart-prints": {
+    kind: "mark",
+    name: "灰上的脚印",
+    pages: ["热灰上一串新脚印，一只深，一只浅，拖着走的。全朝里，没有一个朝外。"],
+  },
+  "heart-note": {
+    kind: "note",
+    name: "烤焦的字条",
+    pages: ["是老岑的字：“石门烧红了，千万别拿手推。凉得扎手的珠子丢进水袋，泼上去，它自己就裂。”"],
+    teaches: "coldWater",
+  },
+  "heart-tag": {
+    kind: "page",
+    name: "石缝里的灯牌",
+    pages: ["石缝里卡着一块铜牌，花纹磨平了，只剩一个“六”字。翻过来，背面刻着：“给囡囡，回家教你点灯。”"],
+    gives: "tag",
+    got: "收好了旧灯牌。带回火塘交给阿棠。",
+    act: "收好灯牌",
+  },
+  "heart-gate": {
+    kind: "gate",
+    name: "烧红的石门",
+    pages: ["两扇石板烧得通红，中间一道裂缝，刚被热气重新焊上。贴近了听，门缝里漏出来的，却是冷风。"],
+    needs: ["coldWater"],
+    lack: "镐一碰就软，炸也炸不透。得有够凉的东西泼上去。",
+    spends: true,
+    passed: "冰水泼上去，石门嘶的一声，从中间裂成两半。冷风扑了你一脸。",
+    act: "泼上{tool}",
+  },
+  "heart-line": {
+    kind: "mark",
+    name: "霜底下的七道圈",
+    pages: ["抹开霜，地上刻着七道圈，是从前火心的边。一道比一道往里缩，最里面那道，只比手掌大一点。"],
+  },
+  "heart-fire": {
+    kind: "fire",
+    name: "火心",
+    pages: [
+      "四面都是霜，只有中间一小团火，拳头那么大，一明一暗，像在喘气。旁边坐着个人，脚上缠着布条。",
+      "“别怕，它认得人。”老岑没回头，“八年前我把小指伸进去过，想试试能不能只取一粒。没成。”",
+      "“就剩这么点了。怎么取，我守了这些天，也没敢定。”他往旁边挪了挪，“你来。”",
+    ],
+    also: { item: "undying", page: "他看见你手里的灯，愣住了，伸手摸了摸灯肚子上的铁箍。“……它还亮着。”" },
+    endings: true,
+  },
+  "heart-cen": {
+    kind: "friend",
+    name: "守着火的老岑",
+    pages: ["他撑着石头想站，没站起来。“崴了，好些天了。来的时候净想着火，没想过怎么回去。水也喝完了。”", "“先学会回来。”他念叨了一句，自己先笑了，把胳膊搭到你肩上。往后的吃喝，得分他一半。"],
+    gives: "cen",
+    got: "老岑扶着你站起来了。现在活着走回洞口！",
+    act: "扶他起来",
   },
   // 名字和文字由界面按里面的东西写。
   lost: { kind: "lost", name: "你掉的包", pages: ["上次倒下时掉在这里的，还没被什么东西翻过。"] },
@@ -616,7 +704,57 @@ export const CHAPTERS: Record<ChapterId, Chapter> = {
       }),
     ],
   },
+  heart: {
+    name: "第五章",
+    title: "火心",
+    seed: 67,
+    cave: "hot",
+    goal: "heart-cen",
+    item: "cen",
+    aim: "到第 2 层找到老岑，带他回来",
+    advice: "上烫下冷，两件外衣都带。回来是两个人，吃喝多备。",
+    attrTip: "上头最热，底下最冷，体质最管用；精神也得留到回来的路上。",
+    steps: 200,
+    layers: [
+      hot(54, {
+        spots: [
+          { id: "heart-prints", at: { path: 0.25 } },
+          { id: "heart-note", at: { path: 0.55 } },
+          { id: "heart-tag", at: "side" },
+          { id: "heart-gate", at: "goal" },
+        ],
+        items: [
+          { item: "pearl", count: 2, at: "near" },
+          { item: "moss", count: 1, at: "near" },
+          { item: "sulfur", count: 1, at: "near" },
+          { item: "hide", count: 1, at: "nest" },
+          { item: "opal", count: 1 },
+        ],
+      }),
+      // 离火心越近越冷：热都缩进那一小团火里了。
+      ice(42, {
+        tempTo: -24,
+        last: true,
+        hazards: ["rockfall", "rockfall"],
+        beasts: ["crawler"],
+        sites: ["pack", "voice"],
+        spots: [
+          { id: "heart-line", at: { path: 0.5 } },
+          { id: "heart-fire", at: "goal" },
+          { id: "heart-cen", at: "goal" },
+        ],
+        items: [
+          { item: "hide", count: 1, at: "nest" },
+          { item: "wax", count: 1 },
+          { item: "coin", count: 1 },
+        ],
+      }),
+    ],
+  },
 };
+
+/** 这一章的结尾能选；走完了还能重返，每趟从头选过。 */
+export const endsIn = (id: ChapterId): boolean => CHAPTERS[id].layers.some((l) => l.spots.some((o) => SPOTS[o.id].endings));
 
 /** 一章里的支线：带回来各得 1 点属性，每个只算一次。 */
 export const sidesOf = (id: ChapterId): SpotId[] => CHAPTERS[id].layers.flatMap((l) => l.spots.map((o) => o.id)).filter((o) => SPOTS[o].gives && o !== CHAPTERS[id].goal);

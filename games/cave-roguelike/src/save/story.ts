@@ -5,7 +5,7 @@ import type { GameState, Lost } from "../core/types";
 import { fitsSlot, SLOTS, type Slot, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS, emptyBag, makeBag, type Bag, type ItemId } from "../data/items";
 import { RECIPE_IDS } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SPOT_IDS, type ChapterId } from "../data/story";
+import { CHAPTER_IDS, CHAPTERS, ENDING_IDS, SPOT_IDS, type ChapterId } from "../data/story";
 import { SCENE_IDS } from "../data/scenes";
 import { ATTR_IDS, ATTR_MAX } from "../data/story-rules";
 import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from "./save";
@@ -14,7 +14,7 @@ import { addNewItems, isCell, isCount, isObject, isRun, oneOf, type Store } from
  * 故事存档的版本。加了旧版不认识的内容（章节、物品、配方、地点）也要加 1，
  * 并在 migrate 里写清怎么从上一版升上来；tests/fixtures/saves/story-v*.json 是各版的真实样本。
  */
-export const STORY_VERSION = 5;
+export const STORY_VERSION = 6;
 export const STORY_KEY = "cave-roguelike/story";
 export const STORY_RUN_KEY = "cave-roguelike/story-run";
 export const STORY_OWNER_KEY = "cave-roguelike/story-owner";
@@ -60,6 +60,7 @@ function isStory(v: unknown): v is Story {
     listOf(SCENE_IDS, v.scenes) &&
     isObject(v.choices) &&
     Object.entries(v.choices).every(([id, picked]) => oneOf(SCENE_IDS, id) && typeof picked === "string") &&
+    listOf(ENDING_IDS, v.endings) &&
     isBag(v.pack) &&
     isWorn(v.worn) &&
     (v.lastRunId === null || typeof v.lastRunId === "string")
@@ -68,7 +69,7 @@ function isStory(v: unknown): v is Story {
 
 function isTrip(v: unknown): v is GameState {
   if (!isRun(v) || !isObject(v.story)) return false;
-  const { chapter, attrs, taken, recipes, done, maps, lost, worn } = v.story;
+  const { chapter, attrs, taken, recipes, done, maps, lost, worn, ending } = v.story;
   return (
     isChapter(chapter) &&
     v.floors.length <= CHAPTERS[chapter].layers.length &&
@@ -79,7 +80,8 @@ function isTrip(v: unknown): v is GameState {
     listOf(SPOT_IDS, done) &&
     isMaps(maps) &&
     isLost(lost) &&
-    isWorn(worn)
+    isWorn(worn) &&
+    (ending === undefined || oneOf(ENDING_IDS, ending))
   );
 }
 
@@ -116,8 +118,11 @@ const toFourth = (_key: string, value: unknown): unknown => value;
 /** 第 4 版 → 第 5 版：多了第四章和里面的东西，旧数据照原样能用；第四章的开场回到火塘时放。 */
 const toFifth = (_key: string, value: unknown): unknown => value;
 
+/** 第 5 版 → 第 6 版：多了第五章，进度里记下看过的结局。 */
+const toSixth = (key: string, value: unknown): unknown => (key === STORY_KEY && isObject(value) ? { endings: [], ...value } : value);
+
 /** 从旧版本一步步升上来，以后每加一版在这里补一步。认不出的版本返回 undefined。 */
-const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond, 2: toThird, 3: toFourth, 4: toFifth };
+const STEPS: Record<number, (key: string, value: unknown) => unknown> = { 1: toSecond, 2: toThird, 3: toFourth, 4: toFifth, 5: toSixth };
 function migrate(key: string, value: unknown, version: number): unknown {
   let next: unknown = value;
   for (let v = version; v < STORY_VERSION; v++) next = STEPS[v]?.(key, next);

@@ -4,7 +4,7 @@ import type { Slot, Worn } from "../data/equipment";
 import type { Bag, ItemId } from "../data/items";
 import type { RecipeId } from "../data/recipes";
 import type { SiteKind, SiteOptionId } from "../data/sites";
-import type { ChapterId, SpotId } from "../data/story";
+import type { ChapterId, SpotId, EndingId } from "../data/story";
 import type { Attrs } from "../data/story-rules";
 
 export const STATS = ["food", "water", "strength", "spirit"] as const;
@@ -76,6 +76,8 @@ export interface Trip {
   lost: Lost | null;
   /** 身上穿的、手里拿的。都还算在 bag 里。 */
   worn: Worn;
+  /** 这一趟在火心前选了什么；还没选就没有这一项。 */
+  ending?: EndingId;
 }
 
 export interface Floor {
@@ -140,7 +142,8 @@ export type Action =
   | { type: "camp"; tent: boolean; fire: boolean; bedroll?: boolean; /** 有柴也先烧苔蜡块。 */ brick?: boolean }
   /** 以下只在故事模式里有效。 */
   | { type: "combine"; a: ItemId; b: ItemId }
-  | { type: "visit" }
+  /** pick：在火心前三选一。 */
+  | { type: "visit"; pick?: EndingId }
   /** item 为 null 是卸下。 */
   | { type: "equip"; slot: Slot; item: ItemId | null };
 
@@ -200,6 +203,7 @@ export type GameEvent =
   | { type: "combined"; a: ItemId; b: ItemId; item: ItemId; first: boolean }
   | { type: "spotSeen"; id: SpotId }
   | { type: "visited"; id: SpotId; learned: RecipeId | null }
+  | { type: "ended"; id: EndingId }
   | { type: "recovered"; items: Partial<Bag> }
   | { type: "smoked"; count: number }
   | { type: "hushed" }

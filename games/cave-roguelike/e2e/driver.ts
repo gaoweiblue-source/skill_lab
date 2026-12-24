@@ -5,6 +5,7 @@ import { CAVES } from "../src/data/caves";
 import { SLOT_NAMES } from "../src/data/equipment";
 import { ITEM_IDS, ITEMS, type Bag, type ItemId } from "../src/data/items";
 import { SITES } from "../src/data/sites";
+import { ENDINGS } from "../src/data/story";
 import { play, type BotOptions } from "../tools/bot";
 
 export interface Script {
@@ -171,6 +172,11 @@ export async function perform(page: Page, actions: Action[], { pause = 0, hands 
       case "visit":
         await hands.interact();
         await readSpot(page, press);
+        if (action.pick) {
+          await press(page.locator(".option.ends", { hasText: ENDINGS[action.pick].name }));
+          // 选完面板接着说同一处的下一件事，先关上，下一个动作再打开。
+          await press(page.locator(".dialog").getByRole("button", { name: "关闭" }));
+        }
         break;
       default:
         throw new Error(`脚本不支持 ${action.type}`);

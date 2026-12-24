@@ -1,5 +1,5 @@
 import { isPlot } from "../data/recipes";
-import { SPOTS, type SpotDef } from "../data/story";
+import { ENDINGS, SPOTS, type EndingId, type SpotDef } from "../data/story";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../data/items";
 import { withItem } from "./bag";
 import { recipeOf } from "./craft";
@@ -11,7 +11,8 @@ const itemsOf = (bag: Partial<Bag>): [ItemId, number][] => ALL_ITEM_IDS.flatMap(
 
 /** 这个地点还有没有事可做。目标物在身上时就不用再拿；倒下后没捡回来，可以重新拿一份。 */
 export function spotOpen(s: GameState, spot: Spot): boolean {
-  const { gives } = SPOTS[spot.id];
+  const { gives, endings } = SPOTS[spot.id];
+  if (endings) return !s.story!.ending;
   return !s.story!.done.includes(spot.id) && (!gives || s.bag[gives] === 0);
 }
 
@@ -25,14 +26,31 @@ const withTrip = (s: GameState, patch: Partial<Trip>): GameState => ({ ...s, sto
 /** 用得上的那件工具。 */
 export const toolFor = (s: GameState, def: SpotDef): ItemId | undefined => def.needs?.find((id) => s.bag[id] > 0);
 
-/** 读字条、过关卡、拿目标物、捡回遗落包。 */
-export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
+/** 这个地点现在有哪几页：有的话要带着某样东西才听得到。 */
+export const pagesOf = (s: GameState, { pages, also }: SpotDef): readonly string[] => (also && s.bag[also.item] > 0 ? [...pages.slice(0, -1), also.page, ...pages.slice(-1)] : pages);
+
+/** 选这个结局还差哪几处没办到。 */
+export const endingLacks = (s: GameState, id: EndingId) => (ENDINGS[id].needs ?? []).filter((o) => !s.story!.done.includes(o));
+
+/** 在火心前选定：火进灯里，山变冷，或者什么都不动。 */
+function decide(s: GameState, id: EndingId, events: GameEvent[]): GameState | Reject {
+  if (endingLacks(s, id).length) return "needTool";
+  const { ember, chill } = ENDINGS[id];
+  events.push({ type: "ended", id });
+  // 冻住的喷口不会再喷。
+  const floors = chill ? s.floors.map((f, i) => ({ ...f, temps: f.temps.map(() => chill[i]), hazards: f.hazards.filter((h) => h.kind !== "vent") })) : s.floors;
+  return { ...withTrip(s, { ending: id }), floors, lampOn: s.lampOn || ember };
+}
+
+/** 读字条、过关卡、拿目标物、捡回遗落包；在火心前要说选哪一样。 */
+export function visit(s: GameState, events: GameEvent[], pick?: EndingId): GameState | Reject {
   const spot = s.story && spotHere(s);
   if (!spot) return "nothing";
   const story = s.story!;
   const def = SPOTS[spot.id];
   if (!canPass(s, def)) return "needTool";
   if (def.effort && s.stats.strength <= def.effort) return "tooWeak";
+  if (def.endings) return pick ? decide(withTrip(s, { done: [...new Set([...story.done, spot.id])] }), pick, events) : "choose";
   if (spot.id === "lost") {
     const { items } = story.lost!;
     let { bag } = s;
@@ -54,7 +72,9 @@ export function visit(s: GameState, events: GameEvent[]): GameState | Reject {
   }
   const learned = def.teaches && !story.recipes.includes(def.teaches) ? def.teaches : null;
   events.push({ type: "visited", id: spot.id, learned });
-  const bag = def.spends ? withItem(s.bag, toolFor(s, def)!, -1) : s.bag;
+  const tool = def.spends && toolFor(s, def);
+  // 泼出去的是水，袋子还在。
+  const bag = tool ? withItem(withItem(s.bag, tool, -1), "emptyBag", tool === "coldWater" ? 1 : 0) : s.bag;
   const next = withTrip(withBag(s, bag), { done: [...story.done, spot.id], recipes: learned ? [...story.recipes, learned] : story.recipes });
   return def.effort ? applyStats(next, { strength: -def.effort }, events) : next;
 }

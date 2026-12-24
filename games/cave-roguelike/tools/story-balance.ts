@@ -3,7 +3,7 @@ import { STANDARD_PACK, type Bag } from "../src/data/items";
 import { CHAPTERS, type ChapterId } from "../src/data/story";
 import { ATTR_IDS, ATTR_MAX, type Attrs } from "../src/data/story-rules";
 import { playAnywhere, playStory, type StoryBotOptions, type StoryPlay } from "./story-bot";
-import { ECHO_PACK, gearRuns, HOT_PACK, ICE_PACK, RIFT_PACK, storyAt } from "./story-packs";
+import { ECHO_PACK, gearRuns, HEART_PACK, HOT_PACK, ICE_PACK, RIFT_PACK, storyAt, TAKE_PACK } from "./story-packs";
 
 const games = Number(process.argv[2] ?? 1000);
 /** 固定地图上模拟人的失误：每回合有 6% 的机会走岔一步。 */
@@ -77,4 +77,20 @@ if (want("rift")) {
   report("预期属性，不带斗篷", "rift", story, { ...RIFT_PACK, cloak: 0 }, swap);
   report("预期属性，不带披风", "rift", story, { ...RIFT_PACK, mantle: 0 }, swap);
   report("四项全满（实际达不到）", "rift", { ...story, points: 16, attrs: MAXED }, RIFT_PACK, swap);
+}
+if (want("heart")) {
+  const story = storyAt("heart");
+  const swap = { swap: true, craft: ["waxBrick", "salve"] } as const;
+  // 装备二里到这一章大致凑得齐的几件。
+  const gear = { hat: 1, linen: 1, wraps: 1, strap: 1 };
+  console.log(`第五章（每组 ${games} 局）`);
+  report("预期属性，分火", "heart", story, HEART_PACK, { ...swap, ending: "split" });
+  report("预期属性，空手而归", "heart", story, HEART_PACK, { ...swap, ending: "empty" });
+  report("预期属性，取尽", "heart", story, HEART_PACK, { ...swap, ending: "take" });
+  report("预期属性，取尽，多带口粮", "heart", story, TAKE_PACK, { ...swap, ending: "take" });
+  report("不加点，分火", "heart", { ...story, attrs: attrs({}) }, HEART_PACK, swap);
+  report("预期属性，分火，不带斗篷", "heart", story, { ...HEART_PACK, cloak: 0 }, swap);
+  report("预期属性，分火，不带披风", "heart", story, { ...HEART_PACK, mantle: 0 }, swap);
+  report("预期属性，分火，加常见装备", "heart", { ...story, stash: { ...story.stash, ...gear } }, { ...HEART_PACK, wood: 0, ...gear }, swap);
+  report("四项全满（实际达不到），分火", "heart", { ...story, points: 16, attrs: MAXED }, HEART_PACK, swap);
 }

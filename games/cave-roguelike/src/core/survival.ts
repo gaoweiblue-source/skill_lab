@@ -12,6 +12,8 @@ export interface StepContext {
   layer: number;
   /** 洞窟的精神消耗倍率。 */
   gloom: number;
+  /** 吃喝要供几个人，不写就是一个。 */
+  share?: number;
   /** 不写就是肉鸽模式的常数。 */
   rules?: Rules;
 }
@@ -31,10 +33,10 @@ export function coefficients(ctx: StepContext) {
 export function stepCost(ctx: StepContext): Stats {
   const { cold, heat, fatigue, burden } = coefficients(ctx);
   const { coldEffect: c, heatEffect: h, perStep } = B;
-  const { rules = BASE } = ctx;
+  const { rules = BASE, share = 1 } = ctx;
   return {
-    food: perStep.food * (1 + c.food * cold),
-    water: perStep.water * (1 + h.water * heat),
+    food: perStep.food * share * (1 + c.food * cold),
+    water: perStep.water * share * (1 + h.water * heat),
     strength: perStep.strength * fatigue * burden * (1 + c.strength * cold + h.strength * heat),
     spirit:
       perStep.spirit *

@@ -6,7 +6,7 @@ import { press } from "./layout";
 import { ALL_ITEM_IDS, ITEMS, type Bag, type ItemId } from "../data/items";
 import { RECIPES } from "../data/recipes";
 import { SITES, type SiteKind, type SiteOptionId } from "../data/sites";
-import { SPOTS } from "../data/story";
+import { ENDINGS, SPOTS } from "../data/story";
 import { recipeText } from "../core/craft";
 
 export const STAT_NAMES: Record<Stat, string> = { food: "食物", water: "水", strength: "力量", spirit: "精神" };
@@ -169,6 +169,8 @@ export function describe(event: GameEvent): Message | null {
       if (event.learned) return say(`学会了拼${ITEMS[event.learned].name}：${recipeText(RECIPES.find((r) => r.id === event.learned)!)}。`, "good");
       return say(passed ?? "记进了手记。", "good");
     }
+    case "ended":
+      return say(ENDINGS[event.id].done, event.id === "take" ? "bad" : "good");
     case "recovered":
       return say(`捡回了掉的包：${listItems(event.items)}。`, "good");
     case "smoked":

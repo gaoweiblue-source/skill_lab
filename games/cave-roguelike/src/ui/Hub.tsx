@@ -3,9 +3,10 @@ import { makeFloor } from "../core/floors";
 import { currentChapter, hasSplitter, pointsLeft, type Story } from "../core/journey";
 import type { ItemId } from "../data/items";
 import { kindOf } from "../data/recipes";
-import { CHAPTER_IDS, CHAPTERS, SPOTS, type ChapterId, type SpotId } from "../data/story";
-import { SCENE_IDS, SCENES, TANG, TO_BE_CONTINUED } from "../data/scenes";
+import { CHAPTER_IDS, CHAPTERS, ENDING_IDS, ENDINGS, endsIn, SPOTS, type ChapterId, type SpotId } from "../data/story";
+import { END_SCENES, FINISHED, SCENE_IDS, SCENES, TANG } from "../data/scenes";
 import { ATTR_IDS, ATTR_MAX, ATTRS } from "../data/story-rules";
+import { EndingScene } from "../render/ending";
 import { Screen } from "../render/renderer";
 import { TitleScene } from "../render/title";
 import { Craft } from "./Craft";
@@ -23,9 +24,10 @@ type Open = "attrs" | "craft" | "gear" | "journal" | "split" | "restart" | null;
 function greeting(s: Story): string {
   if (s.lost) return `包掉在${CHAPTERS[s.lost.chapter].name}第 ${s.lost.layer} 层了，里面有${listItems(s.lost.items)}。能捡就捡，人比包要紧。`;
   if (pointsLeft(s)) return TANG.points;
-  if (s.cleared.length === CHAPTER_IDS.length) return TANG.end[s.choices["hot-done"] ?? ""] ?? TANG.rest;
+  const ending = s.endings.at(-1);
+  if (ending) return TANG.end[ending];
   if (s.trips === 0) return TANG.first;
-  return CHAPTERS[CHAPTER_IDS.find((id) => !s.cleared.includes(id))!].advice;
+  return CHAPTERS[currentChapter(s)].advice;
 }
 
 export function Hub() {
@@ -38,10 +40,14 @@ export function Hub() {
   const luda = hasSplitter(story);
   const next = CHAPTER_IDS.find((id) => !story.cleared.includes(id));
 
+  const cen = story.endings.length > 0;
+  /** 正在放结局：换成那一张画，别的都收起来。 */
+  const ending = scene && END_SCENES[scene.id];
+
   useEffect(() => {
-    const screen = new Screen(canvas.current!, new TitleScene({ tang: true, luda }));
+    const screen = new Screen(canvas.current!, ending ? new EndingScene(ending) : new TitleScene({ tang: true, luda, cen }));
     return () => screen.dispose();
-  }, [luda]);
+  }, [luda, cen, ending]);
   useEffect(() => {
     if (!open || scene) return;
     const onKey = (e: KeyboardEvent) => e.code === "Escape" && setOpen(null);
@@ -52,7 +58,17 @@ export function Hub() {
   return (
     <main className="title hub">
       <canvas ref={canvas} className="world" aria-hidden />
-      <div className="cover">
+      {ending && (
+        <header className="finale">
+          <h1>{ENDINGS[ending].name}</h1>
+          <p>
+            深洞余火 · 全文完
+            <br />
+            看过 {story.endings.length}/{ENDING_IDS.length} 种结局
+          </p>
+        </header>
+      )}
+      <div className="cover" hidden={!!ending}>
         <h1>火塘</h1>
         {next ? (
           <p>
@@ -63,7 +79,7 @@ export function Hub() {
             {CHAPTERS[next].aim}。
           </p>
         ) : (
-          <p>{TO_BE_CONTINUED}</p>
+          <p>{FINISHED(story.endings.length, ENDING_IDS.length)}</p>
         )}
         {notice && <p className="bad">{notice}</p>}
         {!scene && (
@@ -95,7 +111,7 @@ export function Hub() {
         </div>
       </div>
       {open === "attrs" && <AttrPanel onClose={close} />}
-      {open === "journal" && <Journal onClose={close} />}
+      {open === "journal" && !ending && <Journal onClose={close} />}
       {open === "craft" && (
         <Craft
           count={(id: ItemId) => (kindOf(id) === "supply" ? Infinity : (story.stash[id] ?? 0))}
@@ -184,6 +200,7 @@ function Journal({ onClose }: { onClose: () => void }) {
   const [read, setRead] = useState<SpotId | null>(null);
   const waiting = useMemo(() => pending(story), [story]);
   const found = story.done.filter((id) => !SPOTS[id].needs);
+  const last = CHAPTER_IDS.find(endsIn)!;
   return (
     <Dialog title="手记" onClose={onClose} wide>
       <div className="journal">
@@ -221,6 +238,12 @@ function Journal({ onClose }: { onClose: () => void }) {
           还没解决：{CHAPTERS[chapter].name}第 {layer} 层，{SPOTS[id].name}
         </p>
       ))}
+      {story.endings.length > 0 && (
+        <p>
+          结局：{ENDING_IDS.map((id) => (story.endings.includes(id) ? ENDINGS[id].name : "？？")).join("、")}
+          {story.endings.length < ENDING_IDS.length && `。重返${CHAPTERS[last].name}能再选一次。`}
+        </p>
+      )}
       <p className="dim">
         进洞 {story.trips} 次，倒下 {story.falls} 次。
         {Object.keys(story.stash).length > 0 && `仓库里有${listItems(story.stash)}。`}

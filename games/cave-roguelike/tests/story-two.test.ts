@@ -5,7 +5,9 @@ import { SOUNDS } from "../src/audio/sounds";
 import { bagSlots, gearWarmth } from "../src/core/bag";
 import { dress, nextTiers } from "../src/core/equip";
 import { at } from "../src/core/grid";
-import { step } from "../src/core/game";
+import { caveOf, feltTemp, lampLit, step } from "../src/core/game";
+import { endingLacks, pagesOf } from "../src/core/spots";
+import { contextOf } from "../src/core/state";
 import { allot, canTake, combineAtHub, currentChapter, depart, hasSplitter, hear, isOpen, nextScene, NEW_STORY, partsOf, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
 import { makeFloor } from "../src/core/floors";
 import { effectOf } from "../src/core/sites";
@@ -15,13 +17,13 @@ import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } fr
 import { kindOf, RECIPES, SUPPLY_IDS } from "../src/data/recipes";
 import { linesOf, SCENE_IDS, SCENES } from "../src/data/scenes";
 import { SITES } from "../src/data/sites";
-import { CHAPTER_IDS, CHAPTERS, sidesOf, SPOTS, type ChapterId, type SpotId } from "../src/data/story";
+import { CHAPTER_IDS, CHAPTERS, ENDING_IDS, ENDINGS, sidesOf, SPOTS, type ChapterId, type EndingId, type SpotId } from "../src/data/story";
 import { ATTR_MAX, GEAR, NO_ATTRS } from "../src/data/story-rules";
 import { loadStory, saveStory, saveTrip, STORY_KEY, STORY_RUN_KEY, STORY_VERSION } from "../src/save/story";
 import { nextTip } from "../src/ui/guide";
 import { describe as describeEvent } from "../src/ui/messages";
 import { playStory, type StoryBotOptions } from "../tools/story-bot";
-import { HOT_PACK, ICE_PACK, RIFT_PACK, storyAt } from "../tools/story-packs";
+import { HEART_PACK, HOT_PACK, ICE_PACK, RIFT_PACK, storyAt, TAKE_PACK } from "../tools/story-packs";
 import { memory, room, stateIn } from "./helpers";
 
 const inStory = (bag: Partial<Bag>, patch: { floor?: Parameters<typeof room>[0]; run?: Partial<GameState>; chapter?: ChapterId } = {}): GameState => {
@@ -222,7 +224,7 @@ describe("支线", () => {
   });
 
   it("每章的支线：侧室里的残页和工具箱；鲁大倒下时自己退回去，不掉在包里", () => {
-    expect(CHAPTER_IDS.map(sidesOf)).toEqual([[], ["echo-page"], ["ice-box"], ["hot-page"], ["rift-niche"]]);
+    expect(CHAPTER_IDS.map(sidesOf)).toEqual([[], ["echo-page"], ["ice-box"], ["hot-page"], ["rift-niche"], ["heart-tag"]]);
     const run = depart(storyAt("ice"), "ice", makeBag({}), "carry", 1);
     const fell = settleTrip(storyAt("ice"), { ...run, status: "dead", bag: makeBag({ luda: 1, toolbox: 1, iron: 1 }) });
     expect(fell.lost!.items).toEqual({ toolbox: 1, iron: 1 });
@@ -441,5 +443,147 @@ describe("第四章", () => {
     for (const id of heard) expect(id in SOUNDS, id).toBe(true);
     for (const id of ["craft", "lampOn", "relic"]) expect(heard).toContain(id);
     expect(settleTrip(story, state).points).toBe(story.points + 2);
+  }, 120_000);
+});
+
+describe("第五章", () => {
+  const story = storyAt("heart");
+  /** 站在火心前，第一层也已经走过。 */
+  const atHeart = (from: Story = story, bag: Partial<Bag> = HEART_PACK): GameState => {
+    const run = depart(from, "heart", makeBag(bag), "heart", 1);
+    const floor = makeFloor(run, 2);
+    return { ...run, layer: 2, floors: [run.floors[0], floor], pos: floor.spots!.find((o) => o.id === "heart-fire")!.pos };
+  };
+  const pick = (s: GameState, id?: EndingId) => step(s, { type: "visit", ...(id && { pick: id }) });
+
+  it("石门要冰镇水袋才泼得开；水用掉，袋子还在", () => {
+    const standing = (bag: Partial<Bag>) => inStory(bag, { floor: { spots: [{ id: "heart-gate", pos: HERE }] }, chapter: "heart" });
+    expect(step(standing({ water: 1, blast: 1, pick: 1 }), { type: "visit" }).events).toEqual([{ type: "rejected", reason: "needTool" }]);
+    const open = step(standing({ coldWater: 1 }), { type: "visit" }).state;
+    expect(open.story!.done).toContain("heart-gate");
+    expect([open.bag.coldWater, open.bag.emptyBag]).toEqual([0, 1]);
+  });
+
+  it("上头最热，底下越靠近火心越冷", () => {
+    const run = atHeart();
+    const [first, second] = run.floors;
+    expect(Math.min(...first.temps)).toBeGreaterThan(44);
+    expect(second.temps[second.up]).toBeGreaterThan(28);
+    expect(second.temps[run.pos]).toBeLessThan(-15);
+  });
+
+  it("不说选哪样就不动；缺残页时只有分火选不了，说得出缺哪页", () => {
+    const s = atHeart();
+    expect(pick(s)).toEqual({ state: s, events: [{ type: "rejected", reason: "choose" }] });
+    const poor = atHeart({ ...story, done: ["hot-page", "rift-cen"] });
+    expect(endingLacks(poor, "split")).toEqual(["echo-page"]);
+    expect(pick(poor, "split").state).toBe(poor);
+    for (const id of ["take", "empty"] as const) expect(pick(poor, id).state.story!.ending).toBe(id);
+    expect(ENDING_IDS.filter((id) => endingLacks(s, id).length)).toEqual([]);
+  });
+
+  it("取尽：两层都结冰，喷口冻住；分火：山不变，灯不耗油还暖身子；空手：什么都不变", () => {
+    const s = atHeart();
+    const [take, split, empty] = ENDING_IDS.map((id) => pick(s, id).state);
+    expect(take.floors.map((f) => Math.max(...f.temps))).toEqual(ENDINGS.take.chill);
+    expect(take.floors.flatMap((f) => f.hazards).some((h) => h.kind === "vent")).toBe(false);
+    expect([1, 2].map((layer) => caveOf({ ...take, layer }))).toEqual(["ice", "ice"]);
+    for (const same of [split, empty]) expect(same.floors.map((f) => f.temps)).toEqual(s.floors.map((f) => f.temps));
+    expect(caveOf({ ...split, layer: 1 })).toBe("hot");
+    expect(feltTemp(split) - feltTemp(empty)).toBe(GEAR.emberWarmth);
+    const dry = (run: GameState) => ({ ...run, lampFuel: 0, bag: { ...run.bag, oil: 0 } });
+    expect([take, split, empty].map((run) => lampLit(dry(run)))).toEqual([true, true, false]);
+    const walked = step(split, { type: "wait" }).state;
+    expect([walked.bag.oil, walked.lampFuel]).toEqual([split.bag.oil, split.lampFuel]);
+  });
+
+  it("先选火，再扶老岑；扶着他更费力，吃喝要两个人的份", () => {
+    const chosen = pick(atHeart(), "split").state;
+    expect(pick(chosen, "take").state.story!.ending).toBe("split");
+    const both = step(chosen, { type: "visit" }).state;
+    expect(both.bag.cen).toBe(1);
+    expect(contextOf(both)).toMatchObject({ share: GEAR.cenShare, load: contextOf(chosen).load + GEAR.cenLoad });
+    expect(step(both, { type: "drop", item: "cen" }).events[0]).toMatchObject({ reason: "plotItem" });
+  });
+
+  it("带着不灭灯，老岑认得出来", () => {
+    expect(pagesOf(atHeart(), SPOTS["heart-fire"])).toHaveLength(4);
+    expect(pagesOf(atHeart(story, { lamp: 1 }), SPOTS["heart-fire"])).toEqual(SPOTS["heart-fire"].pages);
+  });
+
+  it("结局活着带老岑回来才算；重返能换一种，属性点只给一次", () => {
+    const back = (from: Story, id: EndingId, patch: Partial<GameState> = {}) => {
+      const run = step(pick(atHeart(from), id).state, { type: "visit" }).state;
+      return settleTrip(from, { ...run, id: `${id}-${from.trips}`, status: "escaped", ...patch });
+    };
+    const fell = back(story, "take", { status: "dead", causes: ["food"] });
+    expect([fell.endings, fell.cleared.includes("heart"), fell.lost]).toEqual([[], false, null]);
+    const once = back(story, "split");
+    expect([once.endings, once.points, once.cleared.at(-1)]).toEqual([["split"], story.points + 1, "heart"]);
+    const twice = back(once, "empty");
+    expect([twice.endings, twice.points]).toEqual([["split", "empty"], once.points]);
+    expect(back(twice, "split").endings).toEqual(["empty", "split"]);
+    expect(nextScene({ ...twice, scenes: SCENE_IDS.filter((id) => !id.startsWith("end-")) })).toBe("end-split");
+  });
+
+  it("三个结局的话各不相同，都接得上第三章的选择", () => {
+    for (const id of ["heart-open", "end-take", "end-split", "end-empty"] as const) {
+      const [told, hid] = ["tell", "hide"].map((picked) => linesOf(id, { "hot-done": picked }));
+      expect(told).not.toEqual(hid);
+      expect(told.at(-1)).toEqual(SCENES[id].after?.at(-1) ?? told.at(-1));
+    }
+    expect(new Set(["end-take", "end-split", "end-empty"].map((id) => SCENES[id as "end-take"].after!.map(([, t]) => t).join())).size).toBe(3);
+  });
+
+  it("第五版停在第四章结束的存档：直接放第五章开场，结局从零记起", () => {
+    const store = memory();
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL("./fixtures/saves/story-v5-rift-done.json", import.meta.url), "utf8")) as Record<string, string>)) store.setItem(k, v);
+    const { story: old, issue } = loadStory(store);
+    expect(issue).toBeNull();
+    expect([nextScene(old), currentChapter(old), old.endings]).toEqual(["heart-open", "heart", []]);
+  });
+
+  it("选过结局的半路存档，存了再读还是一样", () => {
+    const store = memory();
+    const run = pick(atHeart(), "take").state;
+    saveStory(store, story);
+    saveTrip(store, run);
+    expect(loadStory(store).run).toEqual(run);
+  });
+
+  it("分火走得完，取尽更难、多带口粮就好；不加点也有机会，少带一件外衣明显更难", () => {
+    const rate = (ending: EndingId, bag: Bag = HEART_PACK, from: Story = story, games = 150) =>
+      Array.from({ length: games }, (_, i) => playStory(from, "heart", bag, (i + 1) * 7919, { loot: i % 2 === 1, swap: true, craft: ["waxBrick", "salve"], ending }, 0.06).state).filter((s) => s.status === "escaped" && s.bag.cen > 0).length / games;
+    expect(canTake(story, HEART_PACK)).toBe(true);
+    const split = rate("split");
+    expect(split).toBeGreaterThanOrEqual(0.75);
+    expect(split).toBeLessThanOrEqual(0.97);
+    expect(rate("empty")).toBeGreaterThanOrEqual(0.75);
+    const take = rate("take");
+    expect(take).toBeLessThan(split - 0.08);
+    expect(take).toBeGreaterThan(0.55);
+    expect(rate("take", TAKE_PACK)).toBeGreaterThan(take + 0.05);
+    expect(rate("split", HEART_PACK, { ...story, attrs: NO_ATTRS })).toBeGreaterThan(0.4);
+    for (const coat of ["cloak", "mantle"] as const) expect(rate("split", { ...HEART_PACK, [coat]: 0 }), coat).toBeLessThan(split - 0.08);
+  }, 400_000);
+
+  it("机器人能把灯牌也带回来；路上每件事都有话说、有声音", () => {
+    for (const ending of ENDING_IDS) {
+      const opts: StoryBotOptions = { sides: true, swap: true, ending };
+      const luck = Array.from({ length: 60 }, (_, i) => i + 1).find((n) => {
+        const { state } = playStory(story, "heart", HEART_PACK, n, opts);
+        return state.status === "escaped" && state.bag.tag > 0 && state.bag.cen > 0;
+      })!;
+      expect(luck, ending).toBeDefined();
+      let state = depart(story, "heart", HEART_PACK, "talk", luck);
+      for (const action of playStory(story, "heart", HEART_PACK, luck, opts).actions) {
+        const next = step(state, action);
+        for (const e of next.events) if (!["moved", "died", "escaped", "phantom", "phantomGone"].includes(e.type)) expect(describeEvent(e)?.text ?? "undefined", e.type).not.toMatch(/undefined|遗物/);
+        for (const c of cuesOf(state, next.state, next.events)) expect(c.id in SOUNDS, c.id).toBe(true);
+        state = next.state;
+      }
+      const settled = settleTrip(story, state);
+      expect([settled.points, settled.endings]).toEqual([story.points + 2, [ending]]);
+    }
   }, 120_000);
 });

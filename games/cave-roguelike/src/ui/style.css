@@ -292,6 +292,14 @@ input::placeholder {
   overflow-y: auto;
   scrollbar-color: var(--line) var(--ink);
 }
+/* 六章都要列得下，还得看得见底下的预计步数。 */
+[data-layout="wide"] .story-prep .cave {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+[data-layout="wide"] .story-prep .cave + .cave {
+  margin-top: calc(-3 * var(--u));
+}
 .col-cave {
   width: calc(152 * var(--u));
 }
@@ -762,6 +770,17 @@ em {
 .option em {
   margin-left: auto;
 }
+.option.ends b {
+  flex: none;
+  width: calc(50 * var(--u));
+}
+.option.ends:disabled {
+  opacity: 1;
+}
+.option.ends:disabled b,
+.option.ends:disabled span {
+  color: var(--dim);
+}
 .loot {
   margin-right: calc(6 * var(--u));
 }
@@ -887,6 +906,17 @@ em {
   justify-content: center;
   padding: calc(6 * var(--u)) calc(4 * var(--u)) max(calc(6 * var(--u)), env(safe-area-inset-bottom));
   cursor: pointer;
+}
+/* 结局的标题压在画面上半边，下面留给对话。 */
+.finale {
+  position: absolute;
+  inset: calc(14 * var(--u)) calc(16 * var(--u)) auto;
+  text-shadow: calc(1 * var(--u)) calc(1 * var(--u)) 0 var(--ink);
+}
+.finale h1 {
+  font-size: calc(36 * var(--u));
+  line-height: 1.2;
+  color: var(--amber);
 }
 .talk {
   width: min(calc(400 * var(--u)), 100%);

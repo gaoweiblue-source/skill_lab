@@ -19,7 +19,7 @@ const packable = ALL_ITEM_IDS.filter((id) => !isPlot(id) && id !== "relic" && !(
 
 /** 什么都有、什么都会：每个列表都排满，名称和说明最长的几样都在里面。 */
 const FULL: Story = {
-  ...storyAt("rift"),
+  ...storyAt("heart"),
   scenes: [...SCENE_IDS],
   recipes: [...RECIPE_IDS],
   stash: Object.fromEntries(packable.map((id) => [id, 12])),

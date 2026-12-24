@@ -109,8 +109,9 @@ const KINDS: Partial<Record<ItemId, Kind>> = {
   ...Object.fromEntries([...SUPPLY_IDS, "emptyBag"].map((id) => [id, "supply"])),
   ...Object.fromEntries(["tea", "jerky", "waxBrick", "salve", "soup", "stew", "smoke", "blast", "incense", "coldWater", "clearTea"].map((id) => [id, "made"])),
   ...Object.fromEntries(["grapple", "strap", "rig", "lens", "glowBag", "minerLamp", "everLamp", "cloak", "mantle", "bedroll", "pick", "warmTent", "charm", "offering", "hat", "lampHelm", "linen", "iceShirt", "furCoat", "jadeCoat", "wraps", "greaves", "staff", "ironStaff", "warmer", "boots", "cramponBoots", "frame", "cenLamp", "shade", "undying"].map((id) => [id, "gear"])),
-  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter"].map((id) => [id, "key"])),
+  ...Object.fromEntries(["notebook", "rubbing", "pageOne", "pageTwo", "toolbox", "brokenLamp", "pageThree", "letter", "tag"].map((id) => [id, "key"])),
   luda: "friend",
+  cen: "friend",
 };
 export const kindOf = (id: ItemId): Kind => KINDS[id] ?? "raw";
 /** 剧情要用的，不进仓库，也不能丢。 */
