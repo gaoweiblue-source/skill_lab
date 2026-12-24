@@ -6,6 +6,7 @@ import { STATS, type GameState } from "../core/types";
 import { ITEMS } from "../data/items";
 import { CHAPTERS, SPOTS, type SpotId } from "../data/story";
 import { Craft } from "./Craft";
+import { useLayout } from "./layout";
 import { FALL_TEXT, STAT_NAMES } from "./messages";
 import { Dialog, ItemIcon } from "./parts";
 import { useGame } from "./store";
@@ -40,6 +41,7 @@ const TAKE: Partial<Record<SpotId, string>> = { "pro-camp": "收好手记", "ech
 
 export function SpotPanel({ run, close }: { run: GameState; close: () => void }) {
   const { act, setPanel } = useGame();
+  const touch = useLayout((s) => s.touch);
   const [page, setPage] = useState(0);
   const spot = spotHere(run);
   const def = spot && SPOTS[spot.id];
@@ -71,7 +73,12 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
         <img src={spriteUrl(SPOT_ART[spot.id])} alt="" draggable={false} />
         <p aria-live="polite">{def.pages[page]}</p>
       </div>
-      {last && cliff && !usable && <p className="hot">{knows ? "得有钩绳才过得去：麻绳 + 铁片。" : "得有能钩住对面的东西。也许两样东西能拼出来。"}</p>}
+      {last && cliff && !usable && <p className="hot">{knows ? "得有钩绳才过得去：麻绳 + 铁片。退到旁边的空地上就能拼。" : "得有能钩住对面的东西。也许两样东西能拼出来。"}</p>}
+      {last && def.teaches && !run.story!.recipes.includes(def.teaches) && (
+        <p className="dim">
+          记下就学会拼{ITEMS[def.teaches].name}。{touch ? "点“背包”，再打开拼合台。" : "按 R 打开拼合台。"}
+        </p>
+      )}
       <div className="row end">
         {def.pages.length > 1 && (
           <span className="dim">
@@ -79,7 +86,7 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
           </span>
         )}
         {last && cliff && !usable && (
-          <button onClick={() => setPanel("bag")}>看看背包</button>
+          <button onClick={() => setPanel("craft")}>打开拼合台</button>
         )}
         {last && usable && <button onClick={close}>先不动</button>}
         <button className="primary" key={page} autoFocus onClick={go}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeFloor } from "../core/floors";
-import { pointsLeft, type Story } from "../core/journey";
+import { currentChapter, pointsLeft, type Story } from "../core/journey";
 import type { ItemId } from "../data/items";
 import { kindOf } from "../data/recipes";
 import { CHAPTER_IDS, CHAPTERS, SCENE_IDS, SCENES, SPOTS, type ChapterId, type SpotId } from "../data/story";
@@ -124,6 +124,7 @@ function AttrPanel({ onClose }: { onClose: () => void }) {
         {free ? <b className="good">还有 {free} 点可以分配。</b> : story.points ? "点数都分完了。" : "带回序章的手记，就能得到第一点。"}
         <span className="dim">每完成一个主线目标得 1 点，随时能重新分。</span>
       </p>
+      {currentChapter(story) === "echo" && <p className="dim">第一章的溶洞不冷也不热，体质暂时用不上；最磨人的是精神。</p>}
       <ul className="attrs">
         {ATTR_IDS.map((id) => {
           const { name, about, effect } = ATTRS[id];

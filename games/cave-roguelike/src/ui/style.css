@@ -1311,7 +1311,11 @@ em {
 :root:not([data-layout="wide"]) .store {
   overflow: visible;
 }
+:root:not([data-layout="wide"]) .store li > div {
+  white-space: normal;
+}
 :root:not([data-layout="wide"]) .store button {
+  flex: none;
   width: var(--tap);
 }
 :root:not([data-layout="wide"]) .col-bag .bag-grid {
