@@ -93,6 +93,8 @@ export interface SpotDef {
   needs?: readonly ItemId[];
   /** 还不会拼工具时的提醒；会拼以后改为直接写配方。 */
   lack?: string;
+  /** needs 里那件得拿在手里（或挂在灯钩上）、点着、有油。 */
+  flame?: boolean;
   /** 通过要花的力量。 */
   effort?: number;
   /** 通过会用掉那件工具。 */
@@ -177,7 +179,7 @@ export const SPOTS: Record<SpotId, SpotDef> = {
   "echo-letter": {
     kind: "note",
     name: "没寄出的信",
-    pages: ["“阿棠：碑上第六个名字是你外公。他去取火那年，你娘刚会走路。我一直没跟你说过。”"],
+    pages: ["“阿棠：碑上第六个名字是你外公。他去取火那年，你刚出生。我一直没跟你说过。”"],
   },
   "echo-stele": {
     kind: "stele",
@@ -326,6 +328,7 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     name: "风口",
     pages: ["冷风和热风在这儿撞上了，风特别大。普通的灯拿过去就灭。"],
     needs: ["undying"],
+    flame: true,
     lack: "前面太黑，没灯走不了。得有一盏吹不灭的灯，老岑那盏带来了吗？",
     passed: "灯晃了几下，没灭。你提着灯走过了风口。",
     act: "举着{tool}过去",
@@ -393,7 +396,7 @@ export const SPOTS: Record<SpotId, SpotDef> = {
     name: "守着火的老岑",
     pages: ["他撑着石头站了一下，没站住。“脚崴了，好些天了。水也喝完了。”", "“吃的剩一半就往回走，这话还是我写的。”他把胳膊搭在你肩上。往后的吃喝得分他一半。"],
     gives: "cen",
-    got: "老岑扶着你站起来了，带他回洞口。",
+    got: "你把老岑扶了起来，带他回洞口。",
     act: "扶他起来",
   },
   // 名字和文字由界面按里面的东西写。

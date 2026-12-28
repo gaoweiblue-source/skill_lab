@@ -1,13 +1,14 @@
 import type { ItemId } from "./items";
 import type { RecipeId } from "./recipes";
-import type { EndingId } from "./story";
+import type { EndingId, SpotId } from "./story";
 
 export type Speaker = "narrator" | "tang" | "he" | "lu" | "cen";
 export const SPEAKERS: Record<Speaker, string> = { narrator: "", tang: "阿棠", he: "阿禾", lu: "鲁大", cen: "老岑" };
-export type Line = readonly [who: Speaker, text: string];
+/** when：did 里的地方都到过才说这一句，否则换成 or。 */
+export type Line = readonly [who: Speaker, text: string, when?: { did: readonly SpotId[]; or: string }];
 
 /** 对话和选项的名字会写进存档，发布后不能改。排在前面的先放。 */
-export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two", "rift-open", "rift-done", "letter-done", "heart-open", "tag-done", "end-take", "end-split", "end-empty"] as const;
+export const SCENE_IDS = ["opening", "prologue-done", "echo-open", "echo-done", "ice-open", "ice-done", "box-done", "hot-open", "hot-done", "page-one", "page-two", "rift-open", "rift-done", "letter-done", "heart-open", "end-take", "end-split", "end-empty", "tag-done"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
 export interface Option {
@@ -173,7 +174,7 @@ export const SCENES: Record<SceneId, Scene> = {
     title: "灰还是热的",
     lines: [
       ["tang", "灰还是热的？那他刚走没多久。他还活着！"],
-      ["narrator", "三张残页对上了。最后一页写着：“大半留在山里，山就不会冷，过些年还能再来取。”"],
+      ["narrator", "三张残页对上了。最后一页写着：“大半留在山里，山就不会冷，过些年还能再来取。”", { did: ["echo-page", "hot-page"], or: "残页还没凑齐。营地里这一页写着：“大半留在山里，山就不会冷，过些年还能再来取。”" }],
       ["lu", "裂谷再往下就是火心了。我在矿上干了三十年，除了他们引火人，没听说谁去过。"],
     ],
   },
@@ -220,7 +221,7 @@ export const SCENES: Record<SceneId, Scene> = {
     title: "旧灯牌",
     lines: [
       ["narrator", "你把铜牌拿给阿棠。她看了看背面的字，半天没说话。"],
-      ["tang", "囡囡是我娘，家里人都这么叫她。那这牌子是我外公的，碑上第六个就是他。"],
+      ["tang", "囡囡是我，小时候家里人都这么叫我。那这牌子是我外公留给我的，碑上第六个就是他。"],
       ["tang", "我娘说，他从洞里回来以后就没再进去过，问他也不说。牌子丢了，他肯定找过。"],
       ["tang", "先挂在洞口那根钉子上吧，我回头跟我爹说一声。"],
     ],
@@ -240,7 +241,7 @@ export const SCENES: Record<SceneId, Scene> = {
           ["cen", "看了。你那字还是那么难认。"],
         ],
         hide: [
-          ["tang", "火心变小的事，阿禾都跟我说了。"],
+          ["tang", "火心变小的事，阿禾都跟我说了。", { did: ["rift-niche"], or: "底下到底出什么事了？你瞒了我多少？" }],
           ["cen", "我本来想弄明白了再告诉你。"],
         ],
       },
@@ -266,7 +267,7 @@ export const SCENES: Record<SceneId, Scene> = {
           ["cen", "在怀里。看了，字比小时候好点。"],
         ],
         hide: [
-          ["tang", "底下的火快没了，你怎么不早说？"],
+          ["tang", "底下的火快没了，你怎么不早说？", { did: ["rift-niche"], or: "到底出了什么事？你走之前怎么不说清楚？" }],
           ["cen", "说了，你还能让我去吗？"],
         ],
       },
@@ -292,7 +293,7 @@ export const SCENES: Record<SceneId, Scene> = {
           ["cen", "看了两遍。回家说。"],
         ],
         hide: [
-          ["tang", "火心的事，你瞒我多久了？"],
+          ["tang", "火心的事，你瞒我多久了？", { did: ["rift-niche"], or: "怎么空着手回来的？你瞒我多久了？" }],
           ["cen", "有几年了。是我不对。"],
         ],
       },
@@ -309,10 +310,12 @@ export const SCENES: Record<SceneId, Scene> = {
 /** 结局各配一张画，见 render/ending.ts。 */
 export const END_SCENES: Partial<Record<SceneId, EndingId>> = { "end-take": "take", "end-split": "split", "end-empty": "empty" };
 
-/** 这段对话在选择之前要放的话，算上从前选过的。 */
-export const linesOf = (id: SceneId, choices: Partial<Record<SceneId, string>>): readonly Line[] => {
+/** 这段对话在选择之前要放的话，算上从前选过的、到过的地方。 */
+export const linesOf = (id: SceneId, choices: Partial<Record<SceneId, string>>, done: readonly SpotId[] = []): readonly Line[] => {
   const { lines, recall, after = [] } = SCENES[id];
-  return [...lines, ...(recall?.lines[choices[recall.of] ?? ""] ?? []), ...after];
+  return [...lines, ...(recall?.lines[choices[recall.of] ?? ""] ?? []), ...after].map(
+    ([who, text, when]): Line => [who, when && !when.did.every((spot) => done.includes(spot)) ? when.or : text],
+  );
 };
 
 /** 阿棠在火塘边随口说的话。 */
@@ -320,9 +323,9 @@ export const TANG = {
   first: "灯油带够没有？走不动就回来，下次再去。",
   points: "你比上回能走多了。属性点还没用呢，别忘了加。",
   end: {
-    take: "火旺得很，夜里都不用起来添柴。就是洞口老在结冰，我有点不放心。",
+    take: "火旺得很，夜里都不用起来添柴。就是洞口冻得死死的，我去看过好几回。",
     split: "灯在我这儿，火好着呢。我隔几天擦一回罩子。",
-    empty: "开春才搬，东西慢慢收拾。你还想下去就去，早点回来。",
+    empty: "搬是搬下去了，老屋里还有些东西没拿完。你要下洞就下吧，早点回来。",
   } satisfies Record<EndingId, string>,
 };
 /** 鲁大拆东西时说的话。 */
@@ -332,4 +335,4 @@ export const LUDA = {
   done: ["拆好了，两样都没坏。", "拼得挺紧，费了点劲。", "好了，拿走吧。"],
 };
 /** 全走完以后，火塘页顶上的话。 */
-export const FINISHED = (seen: number, all: number) => `故事走完了，看过 ${seen}/${all} 种结局。${seen < all ? "再去一趟第五章，可以重新选。" : ""}`;
+export const FINISHED = (seen: number, all: number) => `故事走完了，看过 ${seen}/${all} 种结局。${seen < all ? "想换个选法，就回到做选择之前，再走一趟第五章。" : ""}`;

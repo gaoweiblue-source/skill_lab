@@ -37,6 +37,15 @@ function autoSlots(item: ItemId, worn: Worn): readonly Slot[] {
   return holdsLamp(worn) ? ["right", "left"] : ["right"];
 }
 
+const brightness = (lamp: ItemId | undefined): number => (lamp ? LAMP_IDS.indexOf(lamp) : -1);
+
+/** item 是一盏比手里（和灯钩上）都好的灯时，它该换下哪一格里的那盏。 */
+export function dimmerSlot(worn: Worn, item: ItemId): Slot | undefined {
+  const lamps = HELD.filter((slot) => brightness(worn[slot]) >= 0);
+  if (brightness(item) < 0 || lamps.some((slot) => brightness(worn[slot]) >= brightness(item))) return undefined;
+  return lamps.sort((a, b) => brightness(worn[a]) - brightness(worn[b]))[0];
+}
+
 /**
  * 带着的东西从 before 变成 after 以后，身上跟着怎么变：没了的摘掉；
  * 新到手、能穿的补进刚腾出来或本来空着的格子。
@@ -46,6 +55,11 @@ export function settleWorn(worn: Worn, before: Bag, after: Bag): Worn {
   const freed = SLOTS.filter((slot) => worn[slot] && !next[slot]);
   for (const item of ALL_ITEM_IDS) {
     if (after[item] <= before[item] || !GEAR_SLOTS[item] || wornCount(next, item) >= after[item]) continue;
+    const dimmer = dimmerSlot(next, item);
+    if (dimmer) {
+      next = { ...next, [dimmer]: item };
+      continue;
+    }
     if (LAMP_IDS.includes(item) ? holdsLamp(next) : wornCount(next, item) > 0) continue;
     const slot = [...freed.filter((s) => fitsSlot(item, s)), ...autoSlots(item, next)].find((s) => !next[s] && usable(next, s));
     if (slot) next = { ...next, [slot]: item };

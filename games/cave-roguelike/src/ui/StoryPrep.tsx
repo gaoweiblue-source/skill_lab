@@ -48,7 +48,7 @@ export function StoryPrep() {
             </button>
           );
         })}
-        <p>{story.cleared.includes(chapter) ? (endsIn(chapter) ? "可以重返火心，重新选。" : "目标已经完成，可以回去捡东西。") : `${aim}。`}</p>
+        <p>{story.cleared.includes(chapter) ? (endsIn(chapter) ? "可以回到做选择之前，再走一趟，换个选法。" : "目标已经完成，可以回去捡东西。") : `${aim}。`}</p>
         <p className="dim">
           {advice}气温 {temps}°C。
         </p>

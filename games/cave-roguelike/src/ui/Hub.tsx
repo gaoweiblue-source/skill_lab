@@ -136,7 +136,7 @@ export function Hub() {
           </div>
         </Dialog>
       )}
-      {scene && <Talk key={scene.id} id={scene.id} choices={story.choices} chosen={scene.replay ? story.choices[scene.id] : undefined} onDone={endScene} />}
+      {scene && <Talk key={scene.id} id={scene.id} choices={story.choices} done={story.done} chosen={scene.replay ? story.choices[scene.id] : undefined} onDone={endScene} />}
     </main>
   );
 }
@@ -241,7 +241,7 @@ function Journal({ onClose }: { onClose: () => void }) {
       {story.endings.length > 0 && (
         <p>
           结局：{ENDING_IDS.map((id) => (story.endings.includes(id) ? ENDINGS[id].name : "？？")).join("、")}
-          {story.endings.length < ENDING_IDS.length && `。重返${CHAPTERS[last].name}能再选一次。`}
+          {story.endings.length < ENDING_IDS.length && `。回到做选择之前，再走一趟${CHAPTERS[last].name}，能换个选法。`}
         </p>
       )}
       <p className="dim">

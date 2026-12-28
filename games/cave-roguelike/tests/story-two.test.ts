@@ -6,13 +6,14 @@ import { bagSlots, gearWarmth } from "../src/core/bag";
 import { dress, nextTiers } from "../src/core/equip";
 import { at } from "../src/core/grid";
 import { caveOf, feltTemp, lampLit, step } from "../src/core/game";
-import { endingLacks, pagesOf } from "../src/core/spots";
+import { blockOf, endingLacks, pagesOf } from "../src/core/spots";
 import { contextOf } from "../src/core/state";
 import { allot, canTake, combineAtHub, currentChapter, depart, hasSplitter, hear, isOpen, nextScene, NEW_STORY, partsOf, reportOf, settleTrip, splitAtHub, trimPack, type Story } from "../src/core/journey";
 import { makeFloor } from "../src/core/floors";
 import { effectOf } from "../src/core/sites";
 import { rulesOf } from "../src/core/rules";
 import type { Beast, GameState, Site, Spot } from "../src/core/types";
+import type { Worn } from "../src/data/equipment";
 import { ALL_ITEM_IDS, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../src/data/items";
 import { kindOf, RECIPES, SUPPLY_IDS } from "../src/data/recipes";
 import { linesOf, SCENE_IDS, SCENES } from "../src/data/scenes";
@@ -397,10 +398,43 @@ describe("第四章", () => {
   it("只有不灭灯过得了风口；拿在手里照 5 格，一瓶油烧四倍久", () => {
     const standing = (bag: Partial<Bag>) => inStory(bag, { floor: { spots: [{ id: "rift-wind", pos: at(5, 5) }] }, run: { pos: at(5, 5) }, chapter: "rift" });
     expect(step(standing({ everLamp: 1, cenLamp: 1 }), { type: "visit" }).events).toEqual([{ type: "rejected", reason: "needTool" }]);
-    const passed = step(standing({ undying: 1 }), { type: "visit" }).state;
+    const passed = step(standing({ undying: 1, oil: 1 }), { type: "visit" }).state;
     expect(passed.story!.done).toContain("rift-wind");
     expect(passed.bag.undying).toBe(1);
     expect(rulesOf(passed)).toMatchObject({ sightLit: GEAR.minerSight, sightDark: GEAR.glowSight, oilSteps: 600 });
+  });
+
+  it("过风口的不灭灯要拿在手里或挂在灯盔上，点着、有油；差什么说什么", () => {
+    const standing = (bag: Partial<Bag>, run: Partial<GameState> = {}) => inStory(bag, { floor: { spots: [{ id: "rift-wind", pos: at(5, 5) }] }, run: { pos: at(5, 5), ...run }, chapter: "rift" });
+    const wearing = (s: GameState, worn: Worn): GameState => ({ ...s, story: { ...s.story!, worn } });
+    const block = (s: GameState) => blockOf(s, SPOTS["rift-wind"]);
+    const ready = standing({ undying: 1, oil: 1, lamp: 1, lampHelm: 1 });
+    expect(block(standing({ cenLamp: 1 }))).toBe("tool");
+    expect(block(wearing(ready, { left: "lamp", head: "lampHelm" }))).toBe("hold");
+    expect(block(wearing(ready, { head: "lampHelm", hook: "undying" }))).toBeNull();
+    expect(block({ ...ready, lampOn: false })).toBe("light");
+    const dry = standing({ undying: 1 }, { lampFuel: 0 });
+    expect(block(dry)).toBe("oil");
+    for (const s of [wearing(ready, {}), { ...ready, lampOn: false }, dry]) expect(step(s, { type: "visit" }).events).toEqual([{ type: "rejected", reason: "needTool" }]);
+    expect(step(step({ ...ready, lampOn: false }, { type: "toggleLamp" }).state, { type: "visit" }).state.story!.done).toContain("rift-wind");
+  });
+
+  it("洞里、火塘里拼出不灭灯都直接换到手上；备包跟着换，鲁大拆开后手上还有灯", () => {
+    const parts = { cenLamp: 1, shade: 1 };
+    const cave = inStory({ ...parts, lamp: 1 }, { chapter: "rift" });
+    const made = step({ ...cave, story: { ...cave.story!, worn: { left: "lamp" } } }, { type: "combine", a: "cenLamp", b: "shade" }).state;
+    expect([made.story!.worn.left, made.bag.lamp, made.bag.undying]).toEqual(["undying", 1, 1]);
+
+    for (const [worn, pack] of [
+      [{ left: "lamp" }, { lamp: 1, cenLamp: 1 }],
+      [{}, { cenLamp: 1 }],
+    ] as const) {
+      const hub = (combineAtHub({ ...story, stash: parts, pack: makeBag(pack), worn }, "cenLamp", "shade") as { story: Story }).story;
+      expect([hub.pack.undying, hub.pack.cenLamp, hub.pack.lamp]).toEqual([1, 0, 0]);
+      expect(Object.values(hub.worn)).toContain("undying");
+      const split = splitAtHub(hub, "undying") as Story;
+      expect([split.pack.undying, split.pack.lamp, Object.values(split.worn)]).toEqual([0, 1, ["lamp"]]);
+    }
   });
 
   it("第四版停在第三章结束的存档：直接放第四章开场，缝好斗篷就能带齐", () => {
@@ -509,6 +543,8 @@ describe("第五章", () => {
   it("带着不灭灯，老岑认得出来", () => {
     expect(pagesOf(atHeart(), SPOTS["heart-fire"])).toHaveLength(4);
     expect(pagesOf(atHeart(story, { lamp: 1 }), SPOTS["heart-fire"])).toEqual(SPOTS["heart-fire"].pages);
+    const packed = atHeart();
+    expect(pagesOf({ ...packed, story: { ...packed.story!, worn: {} } }, SPOTS["heart-fire"])).toEqual(SPOTS["heart-fire"].pages);
   });
 
   it("结局活着带老岑回来才算；重返能换一种，属性点只给一次", () => {
@@ -533,6 +569,15 @@ describe("第五章", () => {
       expect(told.at(-1)).toEqual(SCENES[id].after?.at(-1) ?? told.at(-1));
     }
     expect(new Set(["end-take", "end-split", "end-empty"].map((id) => SCENES[id as "end-take"].after!.map(([, t]) => t).join())).size).toBe(3);
+  });
+
+  it("没拿的残页、没见过的信，对话里不当成拿到过", () => {
+    const text = (id: (typeof SCENE_IDS)[number], done: SpotId[]) => linesOf(id, { "hot-done": "hide" }, done).map(([, t]) => t).join("");
+    expect(text("rift-done", ["echo-page", "hot-page"])).toContain("三张残页对上了");
+    for (const done of [[], ["echo-page"], ["hot-page"]] as SpotId[][]) expect(text("rift-done", done)).toContain("残页还没凑齐");
+    expect(text("end-take", ["rift-niche"])).toContain("阿禾都跟我说了");
+    expect(text("end-take", [])).not.toContain("阿禾都跟我说了");
+    expect(SCENE_IDS.indexOf("tag-done")).toBeGreaterThan(SCENE_IDS.indexOf("end-empty"));
   });
 
   it("第五版停在第四章结束的存档：直接放第五章开场，结局从零记起", () => {

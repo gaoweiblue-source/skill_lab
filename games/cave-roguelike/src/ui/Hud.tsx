@@ -67,8 +67,8 @@ const EXTRA: typeof QUICK = [
 /** 快捷栏上画手里那盏灯。 */
 function lampOf(run: GameState): ItemId {
   const worn = run.story?.worn;
-  const held = worn && HELD.map((slot) => worn[slot]).find((id) => id && LAMP_IDS.includes(id));
-  return held ?? (run.bag.everLamp ? "everLamp" : run.bag.minerLamp ? "minerLamp" : "lamp");
+  const best = [...LAMP_IDS].reverse();
+  return (worn && best.find((id) => HELD.some((slot) => worn[slot] === id))) ?? best.find((id) => run.bag[id] > 0) ?? "lamp";
 }
 
 function Stats({ run }: { run: GameState }) {
