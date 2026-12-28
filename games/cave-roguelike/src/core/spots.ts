@@ -1,10 +1,11 @@
 import { isPlot } from "../data/recipes";
+import { HELD } from "../data/equipment";
 import { ENDINGS, SPOTS, type EndingId, type SpotDef } from "../data/story";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../data/items";
 import { withItem } from "./bag";
 import { recipeOf } from "./craft";
 import { fitsIn, withBag } from "./equip";
-import { applyStats, canCamp, floorOf, nearFire, withFloor } from "./state";
+import { applyStats, canCamp, floorOf, hasEmber, nearFire, oilLeft, withFloor } from "./state";
 import type { GameEvent, GameState, Pile, Reject, Spot, Trip } from "./types";
 
 const itemsOf = (bag: Partial<Bag>): [ItemId, number][] => ALL_ITEM_IDS.flatMap((id) => (bag[id] ? [[id, bag[id]] as [ItemId, number]] : []));
@@ -19,15 +20,28 @@ export function spotOpen(s: GameState, spot: Spot): boolean {
 /** 脚下的地点；同一处有好几样时按顺序来，所以关卡挡在营地前面。 */
 export const spotHere = (s: GameState): Spot | undefined => floorOf(s).spots?.find((spot) => spot.pos === s.pos && spotOpen(s, spot));
 
-export const canPass = (s: GameState, def: SpotDef): boolean => !def.needs || def.needs.some((id) => s.bag[id] > 0);
+const holding = (s: GameState, ids: readonly ItemId[]): boolean => HELD.some((slot) => ids.some((id) => s.story?.worn[slot] === id));
+
+/** 过这道关卡还差什么：没有工具、灯没拿在手里、灯里没油、灯没点着。 */
+export type Block = "tool" | "hold" | "oil" | "light";
+export function blockOf(s: GameState, def: SpotDef): Block | null {
+  if (!def.needs) return null;
+  if (!def.needs.some((id) => s.bag[id] > 0)) return "tool";
+  if (!def.flame) return null;
+  if (!holding(s, def.needs)) return "hold";
+  if (!hasEmber(s) && oilLeft(s) <= 0) return "oil";
+  return s.lampOn ? null : "light";
+}
+
+export const canPass = (s: GameState, def: SpotDef): boolean => blockOf(s, def) === null;
 
 const withTrip = (s: GameState, patch: Partial<Trip>): GameState => ({ ...s, story: { ...s.story!, ...patch } });
 
 /** 用得上的那件工具。 */
 export const toolFor = (s: GameState, def: SpotDef): ItemId | undefined => def.needs?.find((id) => s.bag[id] > 0);
 
-/** 这个地点现在有哪几页：有的话要带着某样东西才听得到。 */
-export const pagesOf = (s: GameState, { pages, also }: SpotDef): readonly string[] => (also && s.bag[also.item] > 0 ? [...pages.slice(0, -1), also.page, ...pages.slice(-1)] : pages);
+/** 这个地点现在有哪几页：有一页要手里提着某样东西才听得到。 */
+export const pagesOf = (s: GameState, { pages, also }: SpotDef): readonly string[] => (also && holding(s, [also.item]) ? [...pages.slice(0, -1), also.page, ...pages.slice(-1)] : pages);
 
 /** 选这个结局还差哪几处没办到。 */
 export const endingLacks = (s: GameState, id: EndingId) => (ENDINGS[id].needs ?? []).filter((o) => !s.story!.done.includes(o));

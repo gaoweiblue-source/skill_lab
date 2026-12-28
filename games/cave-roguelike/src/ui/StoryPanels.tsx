@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { withItem } from "../core/bag";
 import { fitsIn } from "../core/equip";
 import { canCamp, floorOf, nearFire } from "../core/game";
-import { canPass, endingLacks, pagesOf, spotHere, toolFor } from "../core/spots";
+import { blockOf, endingLacks, pagesOf, spotHere, toolFor, type Block } from "../core/spots";
 import { STATS, type GameState } from "../core/types";
 import { ITEMS } from "../data/items";
 import { CHAPTER_IDS, CHAPTERS, ENDING_IDS, ENDINGS, SPOTS, type EndingId, type SpotId } from "../data/story";
 import { recipeText } from "../core/craft";
 import { RECIPES } from "../data/recipes";
 import { Craft } from "./Craft";
-import { useLayout } from "./layout";
+import { press, useLayout } from "./layout";
 import { FALL_TEXT, STAT_NAMES } from "./messages";
 import { Dialog, ItemIcon } from "./parts";
 import { useGame } from "./store";
@@ -49,6 +49,14 @@ function whereIs(id: SpotId): string {
   return "";
 }
 
+/** 工具带着了、但灯还过不了风口时说清楚差什么。 */
+const flameText = (block: Exclude<Block, "tool">, tool: string, touch: boolean): string =>
+  ({
+    hold: `${tool}在背包里，得拿在手里，或者挂在灯盔上。退到旁边的空地上，${touch ? "点“背包”，再点“换装备”" : "按 V 打开装备"}换上。`,
+    oil: `${tool}里没油了，身上也没有灯油。找到灯油再来，或者原路回去，下次多带一瓶。`,
+    light: `${tool}还没点着，${press("L", "油灯")}点上。`,
+  })[block];
+
 export function SpotPanel({ run, close }: { run: GameState; close: () => void }) {
   const { act, setPanel } = useGame();
   const touch = useLayout((s) => s.touch);
@@ -58,7 +66,8 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
   const pages = def ? pagesOf(run, def) : [];
   const last = page >= pages.length - 1;
   const choosing = last && !!def?.endings;
-  const usable = !!def && canPass(run, def);
+  const block = def ? blockOf(run, def) : "tool";
+  const usable = !block;
   const strong = !def?.effort || run.stats.strength > def.effort;
   const take = () => {
     act({ type: "visit" });
@@ -91,7 +100,8 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
         <img src={spriteUrl(PANEL_ART[spot.id] ?? SPOT_ART[spot.id])} alt="" draggable={false} />
         <p aria-live="polite">{pages[page]}</p>
       </div>
-      {last && !usable && <p className="hot">{recipe ? `得有${ITEMS[recipe.id].name}才过得去：${recipeText(recipe)}。退到旁边的空地上就能拼。` : def.lack}</p>}
+      {last && block === "tool" && <p className="hot">{recipe ? `得有${ITEMS[recipe.id].name}才过得去：${recipeText(recipe)}。退到旁边的空地上就能拼。` : def.lack}</p>}
+      {last && block && block !== "tool" && <p className="hot">{flameText(block, ITEMS[def.needs![0]].name, touch)}</p>}
       {last && usable && cost && <p className={strong ? "dim" : "bad"}>{strong ? `${cost}。` : `要花${cost}，你现在撑不住，先歇一歇。`}</p>}
       {last && def.teaches && !run.story!.recipes.includes(def.teaches) && (
         <p className="dim">
@@ -117,9 +127,8 @@ export function SpotPanel({ run, close }: { run: GameState; close: () => void })
             {page + 1}/{pages.length}
           </span>
         )}
-        {last && !usable && (
-          <button onClick={() => setPanel("craft")}>打开拼合台</button>
-        )}
+        {last && block === "tool" && <button onClick={() => setPanel("craft")}>打开拼合台</button>}
+        {last && block === "light" && <button onClick={() => act({ type: "toggleLamp" })}>点灯</button>}
         {last && usable && strong && <button onClick={close}>{choosing ? "再想想" : "先不动"}</button>}
         {!choosing && (
           <button className="primary" key={`${spot.id}${page}`} autoFocus onClick={go}>

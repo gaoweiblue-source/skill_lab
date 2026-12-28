@@ -4,11 +4,11 @@ import { dress, equip, fitsIn } from "../src/core/equip";
 import { depart, type Story } from "../src/core/journey";
 import { distance, DIRS, flood, pathTo, route, xOf, yOf } from "../src/core/grid";
 import { walkCost } from "../src/core/dangers";
-import { canPass, spotHere, spotOpen } from "../src/core/spots";
+import { blockOf, canPass, spotHere, spotOpen } from "../src/core/spots";
 import { isClear } from "../src/core/state";
 import { Rng } from "../src/core/rng";
 import type { Action, GameState, Spot } from "../src/core/types";
-import { GEAR_SLOTS, HANDS, SLOTS } from "../src/data/equipment";
+import { GEAR_SLOTS, HANDS, LAMP_IDS, SLOTS } from "../src/data/equipment";
 import { ALL_ITEM_IDS, type Bag, type ItemId } from "../src/data/items";
 import { CHAPTERS, sidesOf, SPOTS, type ChapterId, type EndingId, type SpotDef, type SpotId } from "../src/data/story";
 import { RECIPES, type Recipe, type RecipeId } from "../src/data/recipes";
@@ -83,6 +83,16 @@ function gateLeft(s: GameState): SpotDef | undefined {
   return CHAPTERS[chapter].layers.flatMap((l) => l.spots).filter((o) => o.at === "goal" && SPOTS[o.id].needs && !done.includes(o.id)).map((o) => SPOTS[o.id])[0];
 }
 
+/** 把过风口要用的灯拿到手里、点着。 */
+function ready(s: GameState, gate: SpotDef): Action | null {
+  if (blockOf(s, gate) === "light") return { type: "toggleLamp" };
+  if (!canCamp(s)) return null;
+  const { worn } = s.story!;
+  const item = gate.needs!.find((id) => s.bag[id] > 0)!;
+  const slot = [...HANDS].sort((a, b) => Number(!!worn[b] && LAMP_IDS.includes(worn[b]!)) - Number(!!worn[a] && LAMP_IDS.includes(worn[a]!))).find((hand) => typeof equip(s.bag, worn, hand, item) !== "string");
+  return slot ? { type: "equip", slot, item } : null;
+}
+
 const canDo = (s: GameState, def: SpotDef) => canPass(s, def) && s.stats.strength > (def.effort ?? 0);
 
 export function goalFor(s: GameState, sides = false): number | undefined {
@@ -101,9 +111,10 @@ export function goalFor(s: GameState, sides = false): number | undefined {
   }
   const target = floor.down ?? floor.spots!.find((o) => o.id === CHAPTERS[chapter].goal)!.pos;
   const gate = floor.spots!.find((o) => o.pos === target && SPOTS[o.id].needs && spotOpen(s, o));
-  if (!gate || canPass(s, SPOTS[gate.id])) return target;
-  // 缺工具：先去捡看见过的材料，都没有就继续探路。
-  const { missing } = planFor(s.bag, SPOTS[gate.id].needs![0]);
+  const block = gate ? blockOf(s, SPOTS[gate.id]) : null;
+  if (!block || block === "hold" || block === "light") return target;
+  // 缺工具或灯油：先去捡看见过的材料，都没有就继续探路。
+  const { missing } = block === "oil" ? { missing: ["oil"] as ItemId[] } : planFor(s.bag, SPOTS[gate!.id].needs![0]);
   return floor.piles.find((p) => floor.seen[p.pos] && missing.includes(p.item))?.pos;
 }
 
@@ -115,8 +126,11 @@ export function decideStory(s: GameState, opts: StoryBotOptions = {}): Action {
   const change = opts.swap ? rewear(s) : null;
   if (change) return change;
   const gate = gateLeft(s);
-  const lacks = !!gate && !canPass(s, gate);
-  const plan = lacks ? planFor(bag, gate.needs![0]) : { missing: [], next: null };
+  const block = gate ? blockOf(s, gate) : null;
+  const flame = block === "hold" || block === "light" ? ready(s, gate!) : null;
+  if (flame) return flame;
+  const lacks = block === "tool";
+  const plan = lacks ? planFor(bag, gate!.needs![0]) : { missing: block === "oil" ? ["oil" as ItemId] : [], next: null };
   const makes = (r: Recipe) => fitsIn(s, withItem(withItem(withItem(bag, r.a, -1), r.b, -1), r.id, 1)) && (!r.hot || nearFire(floorOf(s), s.pos));
   if (canCamp(s)) {
     if (plan.next && makes(plan.next)) return { type: "combine", a: plan.next.a, b: plan.next.b };

@@ -30,6 +30,7 @@ export const SLOT_ABOUT: Record<Slot, string> = {
   back: "能多背一些",
 };
 
+/** 从差到好排。 */
 export const LAMP_IDS: readonly ItemId[] = ["lamp", "minerLamp", "everLamp", "undying"];
 /** 带灯钩的头盔。 */
 export const HOOK_HELMET: ItemId = "lampHelm";

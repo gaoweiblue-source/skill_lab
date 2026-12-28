@@ -373,7 +373,7 @@ async function playHeart(page: Page, hands: Hands, samples = false): Promise<voi
     expect(pack).toEqual(wanted);
     await click(page, hands, "备包进洞");
     await hands.press(page.getByRole("button", { name: "第五章「" }));
-    if (n) await expect(page.getByText("可以重返火心")).toBeVisible();
+    if (n) await expect(page.getByText("可以回到做选择之前")).toBeVisible();
     await click(page, hands, "清空");
     for (const id of ALL_ITEM_IDS) for (let i = 0; i < pack[id]; i++) await click(page, hands, `多带${ITEMS[id].name}`);
     const { worn } = await saved(page);

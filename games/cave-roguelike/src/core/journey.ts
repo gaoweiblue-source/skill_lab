@@ -1,11 +1,11 @@
-import { fitsSlot, HELD, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
+import { fitsSlot, HANDS, HELD, LAMP_IDS, SLOTS, type Slot, type Worn } from "../data/equipment";
 import { ALL_ITEM_IDS, emptyBag, ITEMS, makeBag, STANDARD_PACK, type Bag, type ItemId } from "../data/items";
 import { isPlot, kindOf, RECIPES, SUPPLY_IDS, type RecipeId } from "../data/recipes";
 import { SCENE_IDS, SCENES, type SceneId } from "../data/scenes";
 import { CHAPTER_IDS, CHAPTERS, endsIn, sidesOf, SPOTS, type ChapterId, type EndingId, type SpotId } from "../data/story";
 import { ATTR_IDS, ATTR_MAX, NO_ATTRS, type AttrId, type Attrs } from "../data/story-rules";
 import { fits, withItem, wornCount } from "./bag";
-import { assign, dress, settleWorn, trimWorn, unhook } from "./equip";
+import { assign, dimmerSlot, dress, settleWorn, trimWorn, unhook } from "./equip";
 import { recipeOf } from "./craft";
 import { packSeen } from "./floors";
 import { begin } from "./game";
@@ -163,6 +163,8 @@ export function wearAtHub(s: Story, slot: Slot, item: ItemId | null): Story | Re
   return fits(pack, next) ? { ...s, pack, worn: next } : "tooHeavy";
 }
 
+const holdsLamp = (worn: Worn): boolean => HELD.some((slot) => LAMP_IDS.includes(worn[slot]!));
+
 /**
  * 仓库里拼过、拆过以后，身上跟着换：用掉的那件换成由它变来的那件。
  * 还有多余的可用时身上不动，灯除外——拼出来的灯总是更好。
@@ -189,6 +191,26 @@ function refit(s: Story, stash: Partial<Bag>, used: readonly ItemId[], made: rea
     changed = true;
   }
   worn = unhook(worn);
+  // 备包里装着的原料换成拼出来的那件；拼出更好的灯，直接换到手上。
+  if (upgrade) {
+    for (const id of made) {
+      const slot = dimmerSlot(worn, id);
+      const consumed = used.some((u) => s.pack[u] > supplyOf(next, u));
+      if (kindOf(id) !== "gear" || supplyOf(next, id) <= pack[id] || (!slot && !consumed)) continue;
+      const grown = withItem(pack, id, 1);
+      const dimmed = slot && worn[slot];
+      worn = settleWorn(worn, pack, grown);
+      pack = dimmed === "lamp" && grown.lamp > 0 ? withItem(grown, "lamp", -1) : grown;
+      changed = true;
+    }
+  }
+  // 手里那盏灯拆掉了，换上还有的最好的一盏。
+  const lampless = SLOTS.find((slot) => LAMP_IDS.includes(s.worn[slot]!) && !worn[slot]) ?? HANDS.find((hand) => !worn[hand]);
+  if (holdsLamp(trimWorn(s.worn, s.pack)) && !holdsLamp(worn) && lampless) {
+    const lamp = [...LAMP_IDS].reverse().find((id) => supplyOf(next, id) > 0)!;
+    if (!pack[lamp]) pack = withItem(pack, lamp, 1);
+    worn = { ...worn, [lampless]: lamp };
+  }
   // 拼出来的东西没地方穿、但原料是身上摘下来的，补进空格。
   if (upgrade && changed) {
     for (const id of made) {
