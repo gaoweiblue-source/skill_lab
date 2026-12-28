@@ -394,14 +394,12 @@ async function playHeart(page: Page, hands: Hands, samples = false): Promise<voi
     else await expect(summary).toContainText("得到 2 点属性");
     story = settleTrip(story, play.state);
     await click(page, hands, "回火塘");
-    if (!n) {
-      await expect(talk).toContainText("她看了看背面的字");
-      await click(page, hands, "跳过");
-    }
     await expect(page.locator(".finale")).toContainText(ENDINGS[ending].name);
     await expect(page.locator(".finale")).toContainText(`看过 ${n + 1}/3 种结局`);
     const [title, words] = [await page.locator(".finale").boundingBox(), await talk.boundingBox()];
     expect(title!.y + title!.height).toBeLessThanOrEqual(words!.y);
+    while (await page.locator(".finale").isVisible()) await hands.press(talk.locator(".primary"));
+    if (!n) await expect(talk).toContainText("她看了看背面的字");
     while (await talk.count()) await hands.press(talk.locator(".primary"));
     story = hearAll(story);
     expect(await saved(page)).toMatchObject({ points: story.points, stash: story.stash, endings: story.endings, scenes: story.scenes, lost: null });
